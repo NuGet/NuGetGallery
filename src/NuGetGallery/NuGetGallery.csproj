@@ -408,6 +408,9 @@
     <Compile Include="Migrations\202611070018282_RestoreUniquePackageKeyIndexOnPackageDeprecations.cs" />
     <Compile Include="Migrations\202611070018282_RestoreUniquePackageKeyIndexOnPackageDeprecations.Designer.cs">
       <DependentUpon>202611070018282_RestoreUniquePackageKeyIndexOnPackageDeprecations.cs</DependentUpon>
+    <Compile Include="Migrations\202609281247339_AddDurableIdentityValues.cs" />
+    <Compile Include="Migrations\202609281247339_AddDurableIdentityValues.Designer.cs">
+      <DependentUpon>202609281247339_AddDurableIdentityValues.cs</DependentUpon>
     </Compile>
     <Compile Include="Modules\CookieComplianceHttpModule.cs" />
     <Compile Include="RequestModels\DeletePackagesApiRequest.cs" />
@@ -1864,6 +1867,8 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Migrations\202611070018282_RestoreUniquePackageKeyIndexOnPackageDeprecations.resx">
       <DependentUpon>202611070018282_RestoreUniquePackageKeyIndexOnPackageDeprecations.cs</DependentUpon>
+    <EmbeddedResource Include="Migrations\202609281247339_AddDurableIdentityValues.resx">
+      <DependentUpon>202609281247339_AddDurableIdentityValues.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="OData\QueryAllowed\Data\apiv1packages.json" />
     <EmbeddedResource Include="OData\QueryAllowed\Data\apiv1search.json" />
