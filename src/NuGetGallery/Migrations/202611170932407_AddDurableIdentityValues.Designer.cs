@@ -13,7 +13,7 @@ namespace NuGetGallery.Migrations
         
         string IMigrationMetadata.Id
         {
-            get { return "202609281247339_AddDurableIdentityValues"; }
+            get { return "202611170932407_AddDurableIdentityValues"; }
         }
         
         string IMigrationMetadata.Source
