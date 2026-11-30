@@ -1,7 +1,10 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -31,6 +34,77 @@ namespace NuGetGallery.FunctionalTests
             _createCredential = createCredential ?? throw new ArgumentNullException(nameof(createCredential));
             _createHttpClient = createHttpClient ?? throw new ArgumentNullException(nameof(createHttpClient));
             _utcNow = utcNow ?? throw new ArgumentNullException(nameof(utcNow));
+        }
+
+        internal async Task<PublishingKey> AcquireSharedAsync(
+            (Uri GalleryUri, Guid Audience, Guid ManagedIdentityClientId, string PolicyUsername) configuration,
+            string cacheDirectory)
+        {
+            var entropy = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                Gallery = configuration.GalleryUri.AbsoluteUri,
+                configuration.Audience,
+                configuration.ManagedIdentityClientId,
+                configuration.PolicyUsername
+            });
+            var cachePath = Path.Combine(cacheDirectory,
+                $".publishing-key-{Convert.ToHexString(SHA256.HashData(entropy))}.cache");
+            var wait = Stopwatch.StartNew();
+            FileStream cache;
+            while (true)
+            {
+                try
+                {
+                    cache = new FileStream(cachePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                    break;
+                }
+                catch (IOException exception) when ((exception.HResult & 0xFFFF) == 32 || (exception.HResult & 0xFFFF) == 33)
+                {
+                    if (wait.Elapsed >= TimeSpan.FromMinutes(2))
+                    {
+                        throw new InvalidOperationException("Timed out waiting for shared publishing-key initialization.");
+                    }
+
+                    await Task.Delay(100).ConfigureAwait(false);
+                }
+            }
+
+            using (cache)
+            {
+                if (cache.Length != 0)
+                {
+                    PublishingKey cached;
+                    try
+                    {
+                        using var encrypted = new MemoryStream();
+                        await cache.CopyToAsync(encrypted).ConfigureAwait(false);
+                        var plaintext = ProtectedData.Unprotect(encrypted.ToArray(), entropy, DataProtectionScope.CurrentUser);
+                        cached = JsonSerializer.Deserialize<PublishingKey>(plaintext);
+                    }
+                    catch (Exception exception) when (exception is CryptographicException || exception is JsonException)
+                    {
+                        throw new InvalidOperationException("Shared publishing-key initialization failed or was interrupted; not retrying the exchange.");
+                    }
+
+                    if (cached == null || cached.TokenType != "ApiKey" || string.IsNullOrWhiteSpace(cached.ApiKey) ||
+                        !cached.Expires.HasValue || cached.Expires.Value <= _utcNow())
+                    {
+                        throw new InvalidOperationException("The shared publishing key is invalid or expired; not repeating the exchange.");
+                    }
+
+                    return cached;
+                }
+
+                cache.WriteByte(0);
+                cache.Flush(flushToDisk: true);
+                var key = await AcquireAsync(configuration).ConfigureAwait(false);
+                var protectedKey = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(key), entropy, DataProtectionScope.CurrentUser);
+                cache.Position = 0;
+                await cache.WriteAsync(protectedKey).ConfigureAwait(false);
+                cache.SetLength(cache.Position);
+                cache.Flush(flushToDisk: true);
+                return key;
+            }
         }
 
         internal async Task<PublishingKey> AcquireAsync(

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -146,6 +148,175 @@ namespace NuGetGallery.FunctionalTests
         }
 
         [Fact]
+        public async Task SharesPublishingKeysAcrossIndependentConfigurations()
+        {
+            var directory = Directory.CreateTempSubdirectory("gallery-publishing-");
+            try
+            {
+                var context = new TestContext();
+                var first = CreateConfiguration(context, directory.FullName);
+                var second = CreateConfiguration(context, directory.FullName);
+                var successfulResponse = context.SendAsync;
+                var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                context.SendAsync = async request =>
+                {
+                    await gate.Task;
+                    return await successfulResponse(request);
+                };
+
+                var firstInitialization = first.InitializePublishingKeysAsync();
+                var secondInitialization = second.InitializePublishingKeysAsync();
+                Assert.All(GetPublishingKeys(first), key => Assert.Null(key));
+                Assert.All(GetPublishingKeys(second), key => Assert.Null(key));
+                gate.SetResult(true);
+                await Task.WhenAll(firstInitialization, secondInitialization);
+                var third = CreateConfiguration(context, directory.FullName);
+                await third.InitializePublishingKeysAsync();
+
+                Assert.Equal(3, context.CredentialCalls);
+                Assert.Equal(3, context.ExchangeCalls);
+                Assert.Equal(GetPublishingKeys(first), GetPublishingKeys(second));
+                Assert.Equal(GetPublishingKeys(first), GetPublishingKeys(third));
+                Assert.Equal(first.PublishingKeysExpire, third.PublishingKeysExpire);
+                AssertOtherCredentialsUnchanged(second);
+                Assert.Equal(3, directory.GetFiles().Length);
+                Assert.All(directory.GetFiles(), file =>
+                {
+                    var contents = Encoding.UTF8.GetString(File.ReadAllBytes(file.FullName));
+                    Assert.DoesNotContain("role-key-", contents);
+                    Assert.DoesNotContain("test-entra-token", contents);
+                });
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public async Task SharesPublishingKeysAcrossTestProcesses()
+        {
+            const string workerVariable = "GALLERY_PUBLISHING_KEY_TEST_DIRECTORY";
+            var workerDirectory = Environment.GetEnvironmentVariable(workerVariable);
+            if (workerDirectory != null)
+            {
+                var context = new TestContext();
+                var configuration = CreateConfiguration(context, workerDirectory);
+                context.SendAsync = async request =>
+                {
+                    using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
+                    var username = body.RootElement.GetProperty("username").GetString();
+                    using var marker = new FileStream(Path.Combine(workerDirectory, $"{username}.exchange"), FileMode.CreateNew);
+                    await Task.Delay(100);
+                    return context.CreateResponse(JsonSerializer.Serialize(new
+                    {
+                        tokenType = "ApiKey",
+                        apiKey = $"role-key-{username}",
+                        expires = context.Now.AddHours(1)
+                    }));
+                };
+
+                await configuration.InitializePublishingKeysAsync();
+                Assert.All(GetPublishingKeys(configuration), key => Assert.False(string.IsNullOrEmpty(key)));
+                return;
+            }
+
+            var directory = Directory.CreateTempSubdirectory("gallery-publishing-processes-");
+            try
+            {
+                await Task.WhenAll(RunWorkerAsync(), RunWorkerAsync());
+                Assert.Equal(3, directory.GetFiles("*.exchange").Length);
+
+                async Task RunWorkerAsync()
+                {
+                    var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    };
+                    startInfo.ArgumentList.Add("vstest");
+                    startInfo.ArgumentList.Add(typeof(FunctionalPublishingKeyProviderFacts).Assembly.Location);
+                    startInfo.ArgumentList.Add($"/TestCaseFilter:FullyQualifiedName={typeof(FunctionalPublishingKeyProviderFacts).FullName}.{nameof(SharesPublishingKeysAcrossTestProcesses)}");
+                    startInfo.Environment[workerVariable] = directory.FullName;
+                    using var process = Process.Start(startInfo);
+                    var output = process.StandardOutput.ReadToEndAsync();
+                    var error = process.StandardError.ReadToEndAsync();
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+                    try
+                    {
+                        await process.WaitForExitAsync(timeout.Token);
+                    }
+                    finally
+                    {
+                        if (!process.HasExited) { process.Kill(entireProcessTree: true); }
+                    }
+
+                    Assert.True(process.ExitCode == 0, await output + await error);
+                }
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public async Task SharesExchangeFailuresWithoutRetryingOrPublishingPartialKeys()
+        {
+            var directory = Directory.CreateTempSubdirectory("gallery-publishing-");
+            try
+            {
+                var context = new TestContext();
+                var first = CreateConfiguration(context, directory.FullName);
+                var second = CreateConfiguration(context, directory.FullName);
+                var successfulResponse = context.SendAsync;
+                context.SendAsync = request => context.ExchangeCalls == 3
+                    ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))
+                    : successfulResponse(request);
+
+                await Assert.ThrowsAsync<InvalidOperationException>(() => first.InitializePublishingKeysAsync());
+                await Assert.ThrowsAsync<InvalidOperationException>(() => second.InitializePublishingKeysAsync());
+
+                Assert.Equal(3, context.CredentialCalls);
+                Assert.Equal(3, context.ExchangeCalls);
+                Assert.All(GetPublishingKeys(first), key => Assert.Null(key));
+                Assert.All(GetPublishingKeys(second), key => Assert.Null(key));
+                Assert.Null(second.PublishingKeysExpire);
+                AssertOtherCredentialsUnchanged(second);
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public async Task RejectsExpiredSharedKeysWithoutRepeatingExchanges()
+        {
+            var directory = Directory.CreateTempSubdirectory("gallery-publishing-");
+            try
+            {
+                var context = new TestContext();
+                var first = CreateConfiguration(context, directory.FullName);
+                await first.InitializePublishingKeysAsync();
+                context.Now = context.Now.AddHours(2);
+                var second = CreateConfiguration(context, directory.FullName);
+
+                await Assert.ThrowsAsync<InvalidOperationException>(() => second.InitializePublishingKeysAsync());
+
+                Assert.Equal(3, context.CredentialCalls);
+                Assert.Equal(3, context.ExchangeCalls);
+                Assert.All(GetPublishingKeys(second), key => Assert.Null(key));
+                AssertOtherCredentialsUnchanged(second);
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
         public async Task CachesFailuresAndDoesNotFallBackToStoredOrPartialKeys()
         {
             var context = new TestContext();
@@ -246,7 +417,7 @@ namespace NuGetGallery.FunctionalTests
             AssertOtherCredentialsUnchanged(configuration);
         }
 
-        private static GalleryConfiguration CreateConfiguration(TestContext context)
+        private static GalleryConfiguration CreateConfiguration(TestContext context, string cacheDirectory = null)
         {
             var identities = Enumerable.Range(1, 3).Select(index => new TrustedPublishingSettings.PublishingIdentitySettings
             {
@@ -267,7 +438,7 @@ namespace NuGetGallery.FunctionalTests
                     expires = context.Now.AddMinutes(60 - context.ExchangeCalls)
                 }));
             };
-            return new GalleryConfiguration(context.CreateProvider(verifyIdentity: false))
+            return new GalleryConfiguration(context.CreateProvider(verifyIdentity: false), cacheDirectory)
             {
                 Slot = "production",
                 ProductionBaseUrl = "https://gallery.example",
@@ -311,7 +482,7 @@ namespace NuGetGallery.FunctionalTests
 
         private sealed class TestContext
         {
-            public DateTimeOffset Now { get; } = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            public DateTimeOffset Now { get; set; } = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
             public TrustedPublishingSettings Settings { get; } = new TrustedPublishingSettings
             {
                 Environment = "Dev",

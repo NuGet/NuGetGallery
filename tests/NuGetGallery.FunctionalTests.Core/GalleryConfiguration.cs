@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Reflection;
@@ -18,15 +19,20 @@ namespace NuGetGallery.FunctionalTests
         private static readonly object InitializationLock = new object();
         private static GalleryConfiguration _instance;
         private readonly Lazy<Task> _initializePublishingKeys;
+        private readonly string _publishingKeyCacheDirectory;
 
         public GalleryConfiguration()
-            : this(new FunctionalPublishingKeyProvider())
+            : this(new FunctionalPublishingKeyProvider(),
+                Environment.GetEnvironmentVariable("CloudTestWorkerCustomVstestExe") == null
+                    ? null
+                    : Path.GetDirectoryName(Path.GetFullPath(EnvironmentSettings.ConfigurationFilePath)))
         {
         }
 
-        internal GalleryConfiguration(FunctionalPublishingKeyProvider provider)
+        internal GalleryConfiguration(FunctionalPublishingKeyProvider provider, string publishingKeyCacheDirectory = null)
         {
             if (provider == null) { throw new ArgumentNullException(nameof(provider)); }
+            _publishingKeyCacheDirectory = publishingKeyCacheDirectory;
             _initializePublishingKeys = new Lazy<Task>(() => InitializePublishingKeysCoreAsync(provider),
                 LazyThreadSafetyMode.ExecutionAndPublication);
         }
@@ -113,7 +119,9 @@ namespace NuGetGallery.FunctionalTests
             var keys = new List<FunctionalPublishingKeyProvider.PublishingKey>();
             foreach (var configuration in configurations)
             {
-                keys.Add(await provider.AcquireAsync(configuration).ConfigureAwait(false));
+                keys.Add(await (_publishingKeyCacheDirectory == null
+                    ? provider.AcquireAsync(configuration)
+                    : provider.AcquireSharedAsync(configuration, _publishingKeyCacheDirectory)).ConfigureAwait(false));
             }
 
             if (keys.Select(key => key.ApiKey).Distinct(StringComparer.Ordinal).Count() != roles.Length)
