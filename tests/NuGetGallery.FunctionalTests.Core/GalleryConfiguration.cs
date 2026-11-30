@@ -2,9 +2,12 @@
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using NuGet.Services.Configuration;
 
@@ -14,6 +17,19 @@ namespace NuGetGallery.FunctionalTests
     {
         private static readonly object InitializationLock = new object();
         private static GalleryConfiguration _instance;
+        private readonly Lazy<Task> _initializePublishingKeys;
+
+        public GalleryConfiguration()
+            : this(new FunctionalPublishingKeyProvider())
+        {
+        }
+
+        internal GalleryConfiguration(FunctionalPublishingKeyProvider provider)
+        {
+            if (provider == null) { throw new ArgumentNullException(nameof(provider)); }
+            _initializePublishingKeys = new Lazy<Task>(() => InitializePublishingKeysCoreAsync(provider),
+                LazyThreadSafetyMode.ExecutionAndPublication);
+        }
 
         public static GalleryConfiguration Instance
         {
@@ -47,6 +63,83 @@ namespace NuGetGallery.FunctionalTests
         public bool HasManyVersions { get; set; } = true;
 
         public AdminApiConfiguration AdminApi { get; set; }
+        public TrustedPublishingSettings TrustedPublishing { get; set; }
+        public DateTimeOffset? PublishingKeysExpire { get; private set; }
+
+        internal Task InitializePublishingKeysAsync() => _initializePublishingKeys.Value;
+
+        private async Task InitializePublishingKeysCoreAsync(FunctionalPublishingKeyProvider provider)
+        {
+            if (TrustedPublishing == null &&
+                Environment.GetEnvironmentVariable("CloudTestWorkerCustomVstestExe") == null &&
+                Uri.TryCreate(GalleryBaseUrl, UriKind.Absolute, out var galleryUri) &&
+                galleryUri.Scheme == Uri.UriSchemeHttps && galleryUri.IsLoopback)
+            {
+                var localKeys = new[] { Account?.ApiKey, AdminOrganization?.ApiKey, CollaboratorOrganization?.ApiKey };
+                if (localKeys.Any(key => string.IsNullOrWhiteSpace(key) || key == "API_KEY"))
+                {
+                    throw new InvalidOperationException("Local functional tests require a non-empty API key for each publishing role.");
+                }
+
+                return;
+            }
+
+            ClearPublishingKeys();
+            if (TrustedPublishing == null)
+            {
+                throw new InvalidOperationException("Functional tests require trusted-publishing configuration.");
+            }
+
+            if (Account == null || AdminOrganization == null || CollaboratorOrganization == null)
+            {
+                throw new InvalidOperationException("Functional trusted publishing requires account and both organization configurations.");
+            }
+
+            var roles = new[]
+            {
+                (Identity: TrustedPublishing.Account, Assign: (Action<string>)(key => Account.ApiKey = key)),
+                (Identity: TrustedPublishing.AdminOrganization, Assign: (Action<string>)(key => AdminOrganization.ApiKey = key)),
+                (Identity: TrustedPublishing.CollaboratorOrganization, Assign: (Action<string>)(key => CollaboratorOrganization.ApiKey = key))
+            };
+
+            var configurations = roles.Select(role =>
+                FunctionalPublishingKeyProvider.ValidateConfiguration(TrustedPublishing, role.Identity, GalleryBaseUrl)).ToArray();
+
+            if (configurations.Select(configuration => configuration.ManagedIdentityClientId).Distinct().Count() != roles.Length)
+            {
+                throw new InvalidOperationException("Functional trusted publishing requires distinct managed identity client IDs for the three publishing roles.");
+            }
+
+            var keys = new List<FunctionalPublishingKeyProvider.PublishingKey>();
+            foreach (var configuration in configurations)
+            {
+                keys.Add(await provider.AcquireAsync(configuration).ConfigureAwait(false));
+            }
+
+            if (keys.Select(key => key.ApiKey).Distinct(StringComparer.Ordinal).Count() != roles.Length)
+            {
+                throw new InvalidOperationException("Gallery must return distinct publishing keys for the three functional-test roles.");
+            }
+
+            for (var index = 0; index < roles.Length; index++)
+            {
+                roles[index].Assign(keys[index].ApiKey);
+            }
+
+            PublishingKeysExpire = keys.Min(key => key.Expires);
+        }
+
+        private void ClearPublishingKeys()
+        {
+            if (Account != null)
+            {
+                Account.ApiKey = null;
+            }
+
+            if (AdminOrganization != null) { AdminOrganization.ApiKey = null; }
+            if (CollaboratorOrganization != null) { CollaboratorOrganization.ApiKey = null; }
+            PublishingKeysExpire = null;
+        }
 
         public static GalleryConfiguration Initialize(string configurationFilePath)
         {
