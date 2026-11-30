@@ -406,6 +406,34 @@
                 PipelineId: ko.observable(),
                 PendingPipelineId: ko.observable(),
                 PipelineIdUid: computedUid(self, "azdo-pipeline-id"),
+
+                // Name -> ID lookup (UI sketch; not wired to a backend yet).
+                LookupOrganizationName: ko.observable(''),
+                LookupOrganizationNameUid: computedUid(self, "azdo-lookup-organization-name"),
+                LookupOrganizationIdPending: ko.observable(false),
+                LookupOrganizationIdMessage: ko.observable(''),
+
+                LookupProjectName: ko.observable(''),
+                LookupProjectNameUid: computedUid(self, "azdo-lookup-project-name"),
+                LookupPipelineName: ko.observable(''),
+                LookupPipelineNameUid: computedUid(self, "azdo-lookup-pipeline-name"),
+                LookupPipelineIdPending: ko.observable(false),
+                LookupPipelineIdMessage: ko.observable(''),
+            };
+
+            const azureDevOps = self.azureDevOps;
+
+            azureDevOps.LookupOrganizationId = function () {
+                // TODO: resolve the organization name to its GUID via a server-side endpoint, then:
+                //   azureDevOps.PendingOrganizationId(resolvedGuid);
+                azureDevOps.LookupOrganizationIdMessage('Organization lookup is not available yet.');
+            };
+
+            azureDevOps.LookupPipelineId = function () {
+                // TODO: resolve organization/project/pipeline names to the pipeline definition ID via a
+                // server-side endpoint, then:
+                //   azureDevOps.PendingPipelineId(resolvedId);
+                azureDevOps.LookupPipelineIdMessage('Pipeline lookup is not available yet.');
             };
         };
 
