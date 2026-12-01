@@ -86,12 +86,6 @@ For opt-in setup, follow the documentation for your client:
 
 Client configuration formats and paths differ; do not assume a VS Code workspace configuration configures another client or an unattended cloud run. Review the server publisher, launch command, permissions, and configuration before starting it: local MCP servers execute code on your machine. Browser tooling needs a running Gallery reachable from the browser; coordinate exploration with the host lifecycle and fixed-port restriction above rather than starting a competing host.
 
-### Existing Windows/VS Code example
-
-The checked-in [VS Code MCP configuration](../../../.vscode/mcp.json) and [launcher](../../../tools/Start-PlaywrightMcp.ps1) are optional examples, not required setup. The launcher requires Node.js 18 or later, uses `npx` from `PATH` or the Node.js toolchain bundled with Visual Studio, and pins the MCP package version. Other clients can use their own supported launch command without this discovery logic.
-
-When maintaining this example, change the pinned `@playwright/mcp` version in the launcher, run its `-ShowHelp` validation, and repeat the localhost navigation and screenshot smoke test before committing.
-
 ## Commands
 
 ### Standard validation
