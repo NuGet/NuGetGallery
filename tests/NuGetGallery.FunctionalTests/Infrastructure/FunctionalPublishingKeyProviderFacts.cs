@@ -101,23 +101,26 @@ namespace NuGetGallery.FunctionalTests
         }
 
         [Fact]
-        public async Task InitializesThreeRolesAndPreservesOtherCredentials()
+        public async Task InitializesSixRolesAndPreservesOtherCredentials()
         {
             var context = new TestContext();
             var configuration = CreateConfiguration(context);
 
             await configuration.InitializePublishingKeysAsync();
 
-            Assert.Equal(Enumerable.Range(1, 3).Select(index => $"role-key-{index}"), GetPublishingKeys(configuration));
-            Assert.Equal(context.Now.AddMinutes(57), configuration.PublishingKeysExpire);
+            Assert.Equal(Enumerable.Range(1, 6).Select(index => $"role-key-{index}"), GetPublishingKeys(configuration));
+            Assert.Equal(context.Now.AddMinutes(54), configuration.PublishingKeysExpire);
             AssertOtherCredentialsUnchanged(configuration);
-            Assert.Equal(3, context.CredentialCalls);
-            Assert.Equal(3, context.ExchangeCalls);
+            Assert.Equal(6, context.CredentialCalls);
+            Assert.Equal(6, context.ExchangeCalls);
             Assert.Equal(new[]
             {
                 context.Settings.Account.ManagedIdentityClientId,
                 context.Settings.AdminOrganization.ManagedIdentityClientId,
-                context.Settings.CollaboratorOrganization.ManagedIdentityClientId
+                context.Settings.CollaboratorOrganization.ManagedIdentityClientId,
+                context.Settings.AccountPush.ManagedIdentityClientId,
+                context.Settings.AccountPushVersion.ManagedIdentityClientId,
+                context.Settings.AccountUnlist.ManagedIdentityClientId
             }, context.ClientIds);
         }
 
@@ -143,8 +146,8 @@ namespace NuGetGallery.FunctionalTests
             await Task.WhenAll(first, second);
             await configuration.InitializePublishingKeysAsync();
 
-            Assert.Equal(3, context.ExchangeCalls);
-            Assert.Equal(Enumerable.Range(1, 3).Select(index => $"role-key-{index}"), GetPublishingKeys(configuration));
+            Assert.Equal(6, context.ExchangeCalls);
+            Assert.Equal(Enumerable.Range(1, 6).Select(index => $"role-key-{index}"), GetPublishingKeys(configuration));
         }
 
         [Fact]
@@ -173,13 +176,13 @@ namespace NuGetGallery.FunctionalTests
                 var third = CreateConfiguration(context, directory.FullName);
                 await third.InitializePublishingKeysAsync();
 
-                Assert.Equal(3, context.CredentialCalls);
-                Assert.Equal(3, context.ExchangeCalls);
+                Assert.Equal(6, context.CredentialCalls);
+                Assert.Equal(6, context.ExchangeCalls);
                 Assert.Equal(GetPublishingKeys(first), GetPublishingKeys(second));
                 Assert.Equal(GetPublishingKeys(first), GetPublishingKeys(third));
                 Assert.Equal(first.PublishingKeysExpire, third.PublishingKeysExpire);
                 AssertOtherCredentialsUnchanged(second);
-                Assert.Equal(3, directory.GetFiles().Length);
+                Assert.Equal(6, directory.GetFiles().Length);
                 Assert.All(directory.GetFiles(), file =>
                 {
                     var contents = Encoding.UTF8.GetString(File.ReadAllBytes(file.FullName));
@@ -225,7 +228,7 @@ namespace NuGetGallery.FunctionalTests
             try
             {
                 await Task.WhenAll(RunWorkerAsync(), RunWorkerAsync());
-                Assert.Equal(3, directory.GetFiles("*.exchange").Length);
+                Assert.Equal(6, directory.GetFiles("*.exchange").Length);
 
                 async Task RunWorkerAsync()
                 {
@@ -271,15 +274,15 @@ namespace NuGetGallery.FunctionalTests
                 var first = CreateConfiguration(context, directory.FullName);
                 var second = CreateConfiguration(context, directory.FullName);
                 var successfulResponse = context.SendAsync;
-                context.SendAsync = request => context.ExchangeCalls == 3
+                context.SendAsync = request => context.ExchangeCalls == 6
                     ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))
                     : successfulResponse(request);
 
                 await Assert.ThrowsAsync<InvalidOperationException>(() => first.InitializePublishingKeysAsync());
                 await Assert.ThrowsAsync<InvalidOperationException>(() => second.InitializePublishingKeysAsync());
 
-                Assert.Equal(3, context.CredentialCalls);
-                Assert.Equal(3, context.ExchangeCalls);
+                Assert.Equal(6, context.CredentialCalls);
+                Assert.Equal(6, context.ExchangeCalls);
                 Assert.All(GetPublishingKeys(first), key => Assert.Null(key));
                 Assert.All(GetPublishingKeys(second), key => Assert.Null(key));
                 Assert.Null(second.PublishingKeysExpire);
@@ -305,8 +308,8 @@ namespace NuGetGallery.FunctionalTests
 
                 await Assert.ThrowsAsync<InvalidOperationException>(() => second.InitializePublishingKeysAsync());
 
-                Assert.Equal(3, context.CredentialCalls);
-                Assert.Equal(3, context.ExchangeCalls);
+                Assert.Equal(6, context.CredentialCalls);
+                Assert.Equal(6, context.ExchangeCalls);
                 Assert.All(GetPublishingKeys(second), key => Assert.Null(key));
                 AssertOtherCredentialsUnchanged(second);
             }
@@ -322,7 +325,7 @@ namespace NuGetGallery.FunctionalTests
             var context = new TestContext();
             var configuration = CreateConfiguration(context);
             var successfulResponse = context.SendAsync;
-            context.SendAsync = request => context.ExchangeCalls == 3
+            context.SendAsync = request => context.ExchangeCalls == 6
                 ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))
                 : successfulResponse(request);
 
@@ -332,7 +335,7 @@ namespace NuGetGallery.FunctionalTests
             Assert.Same(first, second);
             await Assert.ThrowsAsync<InvalidOperationException>(() => second);
 
-            Assert.Equal(3, context.ExchangeCalls);
+            Assert.Equal(6, context.ExchangeCalls);
             Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
             Assert.Null(configuration.PublishingKeysExpire);
             AssertOtherCredentialsUnchanged(configuration);
@@ -343,14 +346,29 @@ namespace NuGetGallery.FunctionalTests
         {
             var context = new TestContext();
             var configuration = CreateConfiguration(context);
-            context.Settings.CollaboratorOrganization.ManagedIdentityClientId = "invalid";
+            context.Settings.AccountUnlist.ManagedIdentityClientId = "invalid";
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
 
             Assert.Equal(0, context.CredentialCalls);
             Assert.Equal(0, context.ExchangeCalls);
-            Assert.Null(configuration.Account.ApiKey);
+            Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
             Assert.Equal("test-password", configuration.Account.Password);
+        }
+
+        [Fact]
+        public async Task RejectsSharedIdentityForDifferentlyScopedRolesBeforeAcquiringCredentials()
+        {
+            var context = new TestContext();
+            var configuration = CreateConfiguration(context);
+            context.Settings.AccountPush.ManagedIdentityClientId = context.Settings.Account.ManagedIdentityClientId;
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
+
+            Assert.Equal(0, context.CredentialCalls);
+            Assert.Equal(0, context.ExchangeCalls);
+            Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
+            AssertOtherCredentialsUnchanged(configuration);
         }
 
         [Fact]
@@ -362,7 +380,7 @@ namespace NuGetGallery.FunctionalTests
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
 
-            Assert.Equal(3, context.ExchangeCalls);
+            Assert.Equal(6, context.ExchangeCalls);
             Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
             AssertOtherCredentialsUnchanged(configuration);
         }
@@ -401,14 +419,23 @@ namespace NuGetGallery.FunctionalTests
             Assert.Equal(0, context.ExchangeCalls);
         }
 
-        [Fact]
-        public async Task RejectsMissingLocalKeysWithoutAcquiringCredentials()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task RejectsMissingLocalKeysWithoutAcquiringCredentials(bool scopedKey)
         {
             var context = new TestContext();
             var configuration = CreateConfiguration(context);
             configuration.ProductionBaseUrl = "https://localhost";
             configuration.TrustedPublishing = null;
-            configuration.CollaboratorOrganization.ApiKey = null;
+            if (scopedKey)
+            {
+                configuration.Account.ApiKeyUnlist = null;
+            }
+            else
+            {
+                configuration.CollaboratorOrganization.ApiKey = null;
+            }
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
 
@@ -419,7 +446,7 @@ namespace NuGetGallery.FunctionalTests
 
         private static GalleryConfiguration CreateConfiguration(TestContext context, string cacheDirectory = null)
         {
-            var identities = Enumerable.Range(1, 3).Select(index => new TrustedPublishingSettings.PublishingIdentitySettings
+            var identities = Enumerable.Range(1, 6).Select(index => new TrustedPublishingSettings.PublishingIdentitySettings
             {
                 ManagedIdentityClientId = $"00000000-0000-0000-0000-{index:D12}",
                 PolicyUsername = $"PolicyCreator{index}"
@@ -427,6 +454,9 @@ namespace NuGetGallery.FunctionalTests
             context.Settings.Account = identities[0];
             context.Settings.AdminOrganization = identities[1];
             context.Settings.CollaboratorOrganization = identities[2];
+            context.Settings.AccountPush = identities[3];
+            context.Settings.AccountPushVersion = identities[4];
+            context.Settings.AccountUnlist = identities[5];
             context.SendAsync = async request =>
             {
                 using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
@@ -461,9 +491,6 @@ namespace NuGetGallery.FunctionalTests
         private static void AssertOtherCredentialsUnchanged(GalleryConfiguration configuration)
         {
             Assert.Equal("test-password", configuration.Account.Password);
-            Assert.Equal("stored-push-key", configuration.Account.ApiKeyPush);
-            Assert.Equal("stored-push-version-key", configuration.Account.ApiKeyPushVersion);
-            Assert.Equal("stored-unlist-key", configuration.Account.ApiKeyUnlist);
             Assert.Equal("stored-account-stage-key", configuration.Account.ApiKeyStage);
             Assert.Equal("stored-stage-pattern-key", configuration.Account.ApiKeyStagePattern);
             Assert.Equal("stored-admin-stage-key", configuration.AdminOrganization.ApiKeyStage);
@@ -476,7 +503,10 @@ namespace NuGetGallery.FunctionalTests
             {
                 configuration.Account.ApiKey,
                 configuration.AdminOrganization.ApiKey,
-                configuration.CollaboratorOrganization.ApiKey
+                configuration.CollaboratorOrganization.ApiKey,
+                configuration.Account.ApiKeyPush,
+                configuration.Account.ApiKeyPushVersion,
+                configuration.Account.ApiKeyUnlist
             };
         }
 

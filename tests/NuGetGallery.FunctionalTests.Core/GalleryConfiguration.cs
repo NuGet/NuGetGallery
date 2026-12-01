@@ -81,7 +81,11 @@ namespace NuGetGallery.FunctionalTests
                 Uri.TryCreate(GalleryBaseUrl, UriKind.Absolute, out var galleryUri) &&
                 galleryUri.Scheme == Uri.UriSchemeHttps && galleryUri.IsLoopback)
             {
-                var localKeys = new[] { Account?.ApiKey, AdminOrganization?.ApiKey, CollaboratorOrganization?.ApiKey };
+                var localKeys = new[]
+                {
+                    Account?.ApiKey, AdminOrganization?.ApiKey, CollaboratorOrganization?.ApiKey,
+                    Account?.ApiKeyPush, Account?.ApiKeyPushVersion, Account?.ApiKeyUnlist
+                };
                 if (localKeys.Any(key => string.IsNullOrWhiteSpace(key) || key == "API_KEY"))
                 {
                     throw new InvalidOperationException("Local functional tests require a non-empty API key for each publishing role.");
@@ -105,7 +109,10 @@ namespace NuGetGallery.FunctionalTests
             {
                 (Identity: TrustedPublishing.Account, Assign: (Action<string>)(key => Account.ApiKey = key)),
                 (Identity: TrustedPublishing.AdminOrganization, Assign: (Action<string>)(key => AdminOrganization.ApiKey = key)),
-                (Identity: TrustedPublishing.CollaboratorOrganization, Assign: (Action<string>)(key => CollaboratorOrganization.ApiKey = key))
+                (Identity: TrustedPublishing.CollaboratorOrganization, Assign: (Action<string>)(key => CollaboratorOrganization.ApiKey = key)),
+                (Identity: TrustedPublishing.AccountPush, Assign: (Action<string>)(key => Account.ApiKeyPush = key)),
+                (Identity: TrustedPublishing.AccountPushVersion, Assign: (Action<string>)(key => Account.ApiKeyPushVersion = key)),
+                (Identity: TrustedPublishing.AccountUnlist, Assign: (Action<string>)(key => Account.ApiKeyUnlist = key))
             };
 
             var configurations = roles.Select(role =>
@@ -113,7 +120,7 @@ namespace NuGetGallery.FunctionalTests
 
             if (configurations.Select(configuration => configuration.ManagedIdentityClientId).Distinct().Count() != roles.Length)
             {
-                throw new InvalidOperationException("Functional trusted publishing requires distinct managed identity client IDs for the three publishing roles.");
+                throw new InvalidOperationException("Functional trusted publishing requires distinct managed identity client IDs for all publishing roles.");
             }
 
             var keys = new List<FunctionalPublishingKeyProvider.PublishingKey>();
@@ -126,7 +133,7 @@ namespace NuGetGallery.FunctionalTests
 
             if (keys.Select(key => key.ApiKey).Distinct(StringComparer.Ordinal).Count() != roles.Length)
             {
-                throw new InvalidOperationException("Gallery must return distinct publishing keys for the three functional-test roles.");
+                throw new InvalidOperationException("Gallery must return distinct publishing keys for all functional-test roles.");
             }
 
             for (var index = 0; index < roles.Length; index++)
@@ -142,6 +149,9 @@ namespace NuGetGallery.FunctionalTests
             if (Account != null)
             {
                 Account.ApiKey = null;
+                Account.ApiKeyPush = null;
+                Account.ApiKeyPushVersion = null;
+                Account.ApiKeyUnlist = null;
             }
 
             if (AdminOrganization != null) { AdminOrganization.ApiKey = null; }

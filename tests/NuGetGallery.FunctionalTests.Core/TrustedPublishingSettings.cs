@@ -9,6 +9,9 @@ namespace NuGetGallery.FunctionalTests
         public PublishingIdentitySettings Account { get; set; }
         public PublishingIdentitySettings AdminOrganization { get; set; }
         public PublishingIdentitySettings CollaboratorOrganization { get; set; }
+        public PublishingIdentitySettings AccountPush { get; set; }
+        public PublishingIdentitySettings AccountPushVersion { get; set; }
+        public PublishingIdentitySettings AccountUnlist { get; set; }
 
         public sealed class PublishingIdentitySettings
         {
