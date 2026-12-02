@@ -24,11 +24,10 @@ namespace NuGetGallery.FunctionalTests
         }
 
         internal GalleryConfiguration Configuration { get; }
-        internal DateTimeOffset? PublishingKeysExpire { get; private set; }
 
         internal static GalleryTestSettings GetOrCreate(GalleryConfiguration configuration) => Settings.GetValue(configuration,
             currentConfiguration => new GalleryTestSettings(currentConfiguration, new FunctionalPublishingKeyProvider(),
-                Environment.GetEnvironmentVariable("CloudTestWorkerCustomVstestExe") == null
+                !EnvironmentSettings.IsCloudTestWorker
                     ? null
                     : Path.GetDirectoryName(Path.GetFullPath(EnvironmentSettings.ConfigurationFilePath))));
 
@@ -39,7 +38,7 @@ namespace NuGetGallery.FunctionalTests
             var configuration = Configuration;
             var trustedPublishing = configuration.TrustedPublishing;
             if (trustedPublishing == null &&
-                Environment.GetEnvironmentVariable("CloudTestWorkerCustomVstestExe") == null &&
+                !EnvironmentSettings.IsCloudTestWorker &&
                 Uri.TryCreate(configuration.GalleryBaseUrl, UriKind.Absolute, out var galleryUri) &&
                 galleryUri.Scheme == Uri.UriSchemeHttps && galleryUri.IsLoopback)
             {
@@ -102,8 +101,6 @@ namespace NuGetGallery.FunctionalTests
             {
                 roles[index].Assign(keys[index].ApiKey);
             }
-
-            PublishingKeysExpire = keys.Min(key => key.Expires);
         }
 
         private void ClearPublishingKeys()
@@ -119,7 +116,6 @@ namespace NuGetGallery.FunctionalTests
 
             if (configuration.AdminOrganization != null) { configuration.AdminOrganization.ApiKey = null; }
             if (configuration.CollaboratorOrganization != null) { configuration.CollaboratorOrganization.ApiKey = null; }
-            PublishingKeysExpire = null;
         }
     }
 }

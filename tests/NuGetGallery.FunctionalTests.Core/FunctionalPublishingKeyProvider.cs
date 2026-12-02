@@ -86,11 +86,7 @@ namespace NuGetGallery.FunctionalTests
                         throw new InvalidOperationException("Shared publishing-key initialization failed or was interrupted; not retrying the exchange.");
                     }
 
-                    if (cached == null || cached.TokenType != "ApiKey" || string.IsNullOrWhiteSpace(cached.ApiKey) ||
-                        !cached.Expires.HasValue || cached.Expires.Value <= _utcNow())
-                    {
-                        throw new InvalidOperationException("The shared publishing key is invalid or expired; not repeating the exchange.");
-                    }
+                    ValidatePublishingKey(cached, "The shared publishing key is invalid or expired; not repeating the exchange.");
 
                     return cached;
                 }
@@ -170,15 +166,9 @@ namespace NuGetGallery.FunctionalTests
                 throw new InvalidOperationException("Gallery returned invalid JSON; response omitted.");
             }
 
-            if (result == null || result.TokenType != "ApiKey" || string.IsNullOrWhiteSpace(result.ApiKey))
-            {
-                throw new InvalidOperationException("Gallery returned an invalid token exchange response. Expected tokenType 'ApiKey' and a non-empty apiKey.");
-            }
-
-            if (!result.Expires.HasValue || result.Expires.Value <= _utcNow())
-            {
-                throw new InvalidOperationException("Gallery returned a publishing key with a missing or expired timestamp.");
-            }
+            ValidatePublishingKey(result,
+                "Gallery returned an invalid token exchange response. Expected tokenType 'ApiKey' and a non-empty apiKey.",
+                "Gallery returned a publishing key with a missing or expired timestamp.");
 
             return result;
         }
@@ -215,6 +205,19 @@ namespace NuGetGallery.FunctionalTests
             }
 
             return (galleryUri, audience, clientId, identity.PolicyUsername);
+        }
+
+        private void ValidatePublishingKey(PublishingKey key, string invalidKeyMessage, string invalidExpiryMessage = null)
+        {
+            if (key == null || key.TokenType != "ApiKey" || string.IsNullOrWhiteSpace(key.ApiKey))
+            {
+                throw new InvalidOperationException(invalidKeyMessage);
+            }
+
+            if (!key.Expires.HasValue || key.Expires.Value <= _utcNow())
+            {
+                throw new InvalidOperationException(invalidExpiryMessage ?? invalidKeyMessage);
+            }
         }
 
         private static TokenCredential CreateCredential(string clientId)

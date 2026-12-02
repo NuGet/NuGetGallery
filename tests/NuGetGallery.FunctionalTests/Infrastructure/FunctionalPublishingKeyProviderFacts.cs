@@ -82,7 +82,6 @@ namespace NuGetGallery.FunctionalTests
             await configuration.InitializePublishingKeysAsync();
 
             Assert.Equal(Enumerable.Range(1, 6).Select(index => $"role-key-{index}"), GetPublishingKeys(configuration));
-            Assert.Equal(context.Now.AddMinutes(54), configuration.PublishingKeysExpire);
             AssertOtherCredentialsUnchanged(configuration);
             Assert.Equal(6, context.CredentialCalls);
             Assert.Equal(6, context.ExchangeCalls);
@@ -109,19 +108,20 @@ namespace NuGetGallery.FunctionalTests
                 context.SendAsync = async request =>
                 {
                     using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
-                    var username = body.RootElement.GetProperty("username").GetString();
-                    using var marker = new FileStream(Path.Combine(workerDirectory, $"{username}.exchange"), FileMode.CreateNew);
+                    Assert.Equal(context.Identity.PolicyUsername, body.RootElement.GetProperty("username").GetString());
+                    var clientId = context.ClientIds.Last();
+                    using var marker = new FileStream(Path.Combine(workerDirectory, $"{clientId}.exchange"), FileMode.CreateNew);
                     await Task.Delay(100);
                     return context.CreateResponse(JsonSerializer.Serialize(new
                     {
                         tokenType = "ApiKey",
-                        apiKey = $"role-key-{username}",
+                        apiKey = $"role-key-{clientId}",
                         expires = context.Now.AddHours(1)
                     }));
                 };
 
                 await configuration.InitializePublishingKeysAsync();
-                Assert.All(GetPublishingKeys(configuration), key => Assert.False(string.IsNullOrEmpty(key)));
+                Assert.Equal(Enumerable.Range(1, 6).Select(index => $"role-key-00000000-0000-0000-0000-{index:D12}"), GetPublishingKeys(configuration));
                 return;
             }
 
@@ -203,7 +203,6 @@ namespace NuGetGallery.FunctionalTests
                 Assert.Equal(6, context.ExchangeCalls);
                 Assert.All(GetPublishingKeys(first), key => Assert.Null(key));
                 Assert.All(GetPublishingKeys(second), key => Assert.Null(key));
-                Assert.Null(second.PublishingKeysExpire);
                 AssertOtherCredentialsUnchanged(second);
             }
             finally
@@ -291,7 +290,6 @@ namespace NuGetGallery.FunctionalTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
 
             Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
-            Assert.Null(configuration.PublishingKeysExpire);
             AssertOtherCredentialsUnchanged(configuration);
             Assert.Equal(0, context.CredentialCalls);
             Assert.Equal(0, context.ExchangeCalls);
@@ -308,11 +306,10 @@ namespace NuGetGallery.FunctionalTests
             var settings = GalleryTestSettings.GetOrCreate(configuration.Configuration);
             Assert.Same(settings, GalleryTestSettings.GetOrCreate(configuration.Configuration));
 
-            await settings.InitializePublishingKeysAsync();
+            await configuration.InitializePublishingKeysAsync();
 
             Assert.Equal(originalKeys, GetPublishingKeys(configuration));
             AssertOtherCredentialsUnchanged(configuration);
-            Assert.Null(settings.PublishingKeysExpire);
             Assert.Equal(0, context.CredentialCalls);
             Assert.Equal(0, context.ExchangeCalls);
         }
@@ -338,7 +335,7 @@ namespace NuGetGallery.FunctionalTests
             var identities = Enumerable.Range(1, 6).Select(index => new TrustedPublishingSettings.PublishingIdentitySettings
             {
                 ManagedIdentityClientId = $"00000000-0000-0000-0000-{index:D12}",
-                PolicyUsername = $"PolicyCreator{index}"
+                PolicyUsername = context.Identity.PolicyUsername
             }).ToArray();
             context.Settings.Account = identities[0];
             context.Settings.AdminOrganization = identities[1];
@@ -355,7 +352,7 @@ namespace NuGetGallery.FunctionalTests
                 Assert.NotEmpty(request.Headers.UserAgent);
                 Assert.Equal("application/json", request.Content.Headers.ContentType.MediaType);
                 using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
-                Assert.Equal($"PolicyCreator{context.ExchangeCalls}", body.RootElement.GetProperty("username").GetString());
+                Assert.Equal(context.Identity.PolicyUsername, body.RootElement.GetProperty("username").GetString());
                 Assert.Equal("ApiKey", body.RootElement.GetProperty("tokenType").GetString());
                 return context.CreateResponse(JsonSerializer.Serialize(new
                 {
