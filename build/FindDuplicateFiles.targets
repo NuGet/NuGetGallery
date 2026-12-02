@@ -12,6 +12,11 @@
   <PropertyGroup>
     <_DotNetRoot>$([System.IO.Path]::GetFullPath('$(MSBuildToolsPath)\..\..'))</_DotNetRoot>
     <_DotNetSharedFxPath>$([System.IO.Path]::Combine('$(_DotNetRoot)', 'shared', 'Microsoft.NETCore.App', '$(BundledNETCoreAppPackageVersion)'))</_DotNetSharedFxPath>
+    <!-- Extra assembly reference for the inline task. .NET MSBuild needs System.Security.Cryptography.X509Certificates from the shared
+         framework. .NET Framework MSBuild (VS) resolves the X509 types already and has no shared framework, so it gets an assembly the
+         task factory references anyway, making the reference a no-op. Conditions are ignored inside Task, hence the property. -->
+    <_FindDuplicateFilesAdditionalReference Condition="'$(MSBuildRuntimeType)' == 'Core'">$(_DotNetSharedFxPath)\System.Security.Cryptography.X509Certificates.dll</_FindDuplicateFilesAdditionalReference>
+    <_FindDuplicateFilesAdditionalReference Condition="'$(MSBuildRuntimeType)' != 'Core'">$(MSBuildToolsPath)\Microsoft.Build.Framework.dll</_FindDuplicateFilesAdditionalReference>
   </PropertyGroup>
   <UsingTask
     TaskName="FindDuplicateFiles"
@@ -32,7 +37,7 @@
       <SkipAuthenticodeSubjects ParameterType="System.String" />
     </ParameterGroup>
     <Task>
-      <Reference Include="$(_DotNetSharedFxPath)\System.Security.Cryptography.X509Certificates.dll" />
+      <Reference Include="$(_FindDuplicateFilesAdditionalReference)" />
       <Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)FindDuplicateFiles.cs" />
     </Task>
   </UsingTask>
