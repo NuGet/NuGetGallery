@@ -6,7 +6,7 @@ This job is a tool that copies all the content from multiple source containers f
 
 This job uses Azure Blob Storage SDK to delete and create containers on the destination storage and the [AzCopy v10](https://learn.microsoft.com/azure/storage/common/storage-use-azcopy-v10?tabs=dnf) tool to perform the copy operation between storages.
 
-When the job runs, it creates a new folder locally where AzCopy files like logs will be stored, these files will also be uploaded to the destination storage in the logs container for investigation in case something wrong happened in the AzCopy operation. This folder is cleaned on every new run.
+When the job runs, it creates a new folder locally where AzCopy files like logs will be stored, these files will also be uploaded to the destination storage in the logs container for investigation in case something wrong happened in the AzCopy operation. Each container's local folder is deleted after its copy and log-upload attempts finish, including failure paths. Any leftovers from an interrupted run are also cleaned before the next copy of that container.
 
 This job uses 3 types of login defined on the appsettings file:
 * If Sas tokens are provided:
@@ -37,6 +37,7 @@ This job uses 3 types of login defined on the appsettings file:
         1. If you are on Debug mode and didn't provide SAS tokens for storage access it will run the `azcopy login` command, this will provide instructions on the terminal on how to authenticate.
         1. Then it will run the AzCopy tool to run the copy command to copy the source container content to the destination container previously created.
         1. After it copied all the content, it will upload the logs on the destination storage logs container.
+        1. It deletes the local AzCopy folder to clean up before moving on to the next source container. Cleanup failures are logged and do not prevent subsequent containers from being copied.
 
 
 # Running the job
