@@ -14,5 +14,6 @@ namespace CopyAzureContainer
         public static EventId DeleteContainerFailed = new EventId(703, "Delete container failed");
         public static EventId CopyContainerFailed = new EventId(704, "Copy container failed");
         public static EventId CopyLogFailed = new EventId(705, "Copy log failed");
+        public static EventId DeleteLogDataFailed = new EventId(706, "Delete AzCopy data failed");
     }
 }
