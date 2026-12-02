@@ -55,8 +55,9 @@
   <PropertyGroup>
     <!-- Enabled for SDK-based web projects. -->
     <UseNuGetBuildExtensions Condition="'$(UseNuGetBuildExtensions)' == '' And '$(UsingMicrosoftNETSdkWeb)' == 'true'">true</UseNuGetBuildExtensions>
-    <!-- Enabled for EXE (console app) projects, which are jobs. -->
-    <UseNuGetBuildExtensions Condition="'$(UseNuGetBuildExtensions)' == '' And '$(UsingMicrosoftNETSdk)' == 'true' And '$(OutputType)' == 'Exe'">true</UseNuGetBuildExtensions>
+    <!-- Enabled for EXE (console app) projects, which are jobs. Test projects are excluded: Microsoft.NET.Test.Sdk makes
+         .NET test projects EXEs only after restore, so the extensions' references would be missing from the restore graph. -->
+    <UseNuGetBuildExtensions Condition="'$(UseNuGetBuildExtensions)' == '' And '$(UsingMicrosoftNETSdk)' == 'true' And '$(OutputType)' == 'Exe' And '$(IsTestProject)' != 'true'">true</UseNuGetBuildExtensions>
     <!-- Other projects can opt in by setting the UseNuGetBuildExtensions property to true. -->
   </PropertyGroup>
   <Import Project="$(NuGetBuildExtensions)" Condition="'$(UseNuGetBuildExtensions)' == 'true' And '$(NuGetBuildExtensions)' != '' And Exists('$(NuGetBuildExtensions)')" />
