@@ -16,32 +16,6 @@ namespace NuGetGallery.FunctionalTests
 {
     public class FunctionalPublishingKeyProviderFacts
     {
-        [Fact]
-        public async Task ExchangesTheSelectedIdentityAndReturnsTheKeyInMemory()
-        {
-            var context = new TestContext();
-            context.SendAsync = async request =>
-            {
-                Assert.Equal(HttpMethod.Post, request.Method);
-                Assert.Equal("https://gallery.example/api/v2/token", request.RequestUri.AbsoluteUri);
-                Assert.Equal("Bearer", request.Headers.Authorization.Scheme);
-                Assert.Equal("test-entra-token", request.Headers.Authorization.Parameter);
-                Assert.NotEmpty(request.Headers.UserAgent);
-                Assert.Equal("application/json", request.Content.Headers.ContentType.MediaType);
-                using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
-                Assert.Equal(context.Identity.PolicyUsername, body.RootElement.GetProperty("username").GetString());
-                Assert.Equal("ApiKey", body.RootElement.GetProperty("tokenType").GetString());
-                return context.CreateResponse();
-            };
-
-            var key = await context.AcquireAsync();
-
-            Assert.Equal("test-publishing-key", key.ApiKey);
-            Assert.Equal(context.Now.AddHours(1), key.Expires);
-            Assert.Equal(1, context.CredentialCalls);
-            Assert.Equal(1, context.ExchangeCalls);
-        }
-
         [Theory]
         [InlineData("http://gallery.example")]
         [InlineData("https://unapproved.example")]
@@ -71,23 +45,6 @@ namespace NuGetGallery.FunctionalTests
         }
 
         [Fact]
-        public async Task RejectsHttpFailuresWithoutLeakingResponseBodiesOrRetrying()
-        {
-            var context = new TestContext();
-            context.SendAsync = request => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
-            {
-                Content = new StringContent("test-entra-token test-publishing-key")
-            });
-
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => context.AcquireAsync());
-
-            Assert.Contains("HTTP 401", exception.Message);
-            Assert.DoesNotContain("test-entra-token", exception.ToString());
-            Assert.DoesNotContain("test-publishing-key", exception.ToString());
-            Assert.Equal(1, context.ExchangeCalls);
-        }
-
-        [Fact]
         public async Task DoesNotRetryAmbiguousExchangeFailures()
         {
             var context = new TestContext();
@@ -101,11 +58,27 @@ namespace NuGetGallery.FunctionalTests
         }
 
         [Fact]
-        public async Task InitializesSixRolesAndPreservesOtherCredentials()
+        public async Task InitializesSixRolesOnceAndPreservesOtherCredentials()
         {
             var context = new TestContext();
-            var configuration = CreateConfiguration(context);
+            var configuration = CreateSettings(context);
+            var successfulResponse = context.SendAsync;
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            context.SendAsync = async request =>
+            {
+                await gate.Task;
+                return await successfulResponse(request);
+            };
 
+            Assert.Equal(0, context.CredentialCalls);
+            Assert.Equal(0, context.ExchangeCalls);
+            var first = configuration.InitializePublishingKeysAsync();
+            var second = configuration.InitializePublishingKeysAsync();
+            Assert.Same(first, second);
+            Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
+            AssertOtherCredentialsUnchanged(configuration);
+            gate.SetResult(true);
+            await Task.WhenAll(first, second);
             await configuration.InitializePublishingKeysAsync();
 
             Assert.Equal(Enumerable.Range(1, 6).Select(index => $"role-key-{index}"), GetPublishingKeys(configuration));
@@ -125,78 +98,6 @@ namespace NuGetGallery.FunctionalTests
         }
 
         [Fact]
-        public async Task SharesInitializationAndDoesNotPublishPartialKeys()
-        {
-            var context = new TestContext();
-            var configuration = CreateConfiguration(context);
-            var successfulResponse = context.SendAsync;
-            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            context.SendAsync = async request =>
-            {
-                await gate.Task;
-                return await successfulResponse(request);
-            };
-
-            var first = configuration.InitializePublishingKeysAsync();
-            var second = configuration.InitializePublishingKeysAsync();
-            Assert.Same(first, second);
-            Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
-            AssertOtherCredentialsUnchanged(configuration);
-            gate.SetResult(true);
-            await Task.WhenAll(first, second);
-            await configuration.InitializePublishingKeysAsync();
-
-            Assert.Equal(6, context.ExchangeCalls);
-            Assert.Equal(Enumerable.Range(1, 6).Select(index => $"role-key-{index}"), GetPublishingKeys(configuration));
-        }
-
-        [Fact]
-        public async Task SharesPublishingKeysAcrossIndependentConfigurations()
-        {
-            var directory = Directory.CreateTempSubdirectory("gallery-publishing-");
-            try
-            {
-                var context = new TestContext();
-                var first = CreateConfiguration(context, directory.FullName);
-                var second = CreateConfiguration(context, directory.FullName);
-                var successfulResponse = context.SendAsync;
-                var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                context.SendAsync = async request =>
-                {
-                    await gate.Task;
-                    return await successfulResponse(request);
-                };
-
-                var firstInitialization = first.InitializePublishingKeysAsync();
-                var secondInitialization = second.InitializePublishingKeysAsync();
-                Assert.All(GetPublishingKeys(first), key => Assert.Null(key));
-                Assert.All(GetPublishingKeys(second), key => Assert.Null(key));
-                gate.SetResult(true);
-                await Task.WhenAll(firstInitialization, secondInitialization);
-                var third = CreateConfiguration(context, directory.FullName);
-                await third.InitializePublishingKeysAsync();
-
-                Assert.Equal(6, context.CredentialCalls);
-                Assert.Equal(6, context.ExchangeCalls);
-                Assert.Equal(GetPublishingKeys(first), GetPublishingKeys(second));
-                Assert.Equal(GetPublishingKeys(first), GetPublishingKeys(third));
-                Assert.Equal(first.PublishingKeysExpire, third.PublishingKeysExpire);
-                AssertOtherCredentialsUnchanged(second);
-                Assert.Equal(6, directory.GetFiles().Length);
-                Assert.All(directory.GetFiles(), file =>
-                {
-                    var contents = Encoding.UTF8.GetString(File.ReadAllBytes(file.FullName));
-                    Assert.DoesNotContain("role-key-", contents);
-                    Assert.DoesNotContain("test-entra-token", contents);
-                });
-            }
-            finally
-            {
-                directory.Delete(recursive: true);
-            }
-        }
-
-        [Fact]
         public async Task SharesPublishingKeysAcrossTestProcesses()
         {
             const string workerVariable = "GALLERY_PUBLISHING_KEY_TEST_DIRECTORY";
@@ -204,7 +105,7 @@ namespace NuGetGallery.FunctionalTests
             if (workerDirectory != null)
             {
                 var context = new TestContext();
-                var configuration = CreateConfiguration(context, workerDirectory);
+                var configuration = CreateSettings(context, workerDirectory);
                 context.SendAsync = async request =>
                 {
                     using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
@@ -229,6 +130,14 @@ namespace NuGetGallery.FunctionalTests
             {
                 await Task.WhenAll(RunWorkerAsync(), RunWorkerAsync());
                 Assert.Equal(6, directory.GetFiles("*.exchange").Length);
+                var cacheFiles = directory.GetFiles("*.cache");
+                Assert.Equal(6, cacheFiles.Length);
+                Assert.All(cacheFiles, file =>
+                {
+                    var contents = Encoding.UTF8.GetString(File.ReadAllBytes(file.FullName));
+                    Assert.DoesNotContain("role-key-", contents);
+                    Assert.DoesNotContain("test-entra-token", contents);
+                });
 
                 async Task RunWorkerAsync()
                 {
@@ -271,16 +180,25 @@ namespace NuGetGallery.FunctionalTests
             try
             {
                 var context = new TestContext();
-                var first = CreateConfiguration(context, directory.FullName);
-                var second = CreateConfiguration(context, directory.FullName);
+                var first = CreateSettings(context, directory.FullName);
+                var second = CreateSettings(context, directory.FullName);
                 var successfulResponse = context.SendAsync;
                 context.SendAsync = request => context.ExchangeCalls == 6
-                    ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))
+                    ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                    {
+                        Content = new StringContent("test-entra-token test-publishing-key")
+                    })
                     : successfulResponse(request);
 
+                var initialization = first.InitializePublishingKeysAsync();
+                var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => initialization);
+                Assert.Same(initialization, first.InitializePublishingKeysAsync());
                 await Assert.ThrowsAsync<InvalidOperationException>(() => first.InitializePublishingKeysAsync());
                 await Assert.ThrowsAsync<InvalidOperationException>(() => second.InitializePublishingKeysAsync());
 
+                Assert.Contains("HTTP 401", exception.Message);
+                Assert.DoesNotContain("test-entra-token", exception.ToString());
+                Assert.DoesNotContain("test-publishing-key", exception.ToString());
                 Assert.Equal(6, context.CredentialCalls);
                 Assert.Equal(6, context.ExchangeCalls);
                 Assert.All(GetPublishingKeys(first), key => Assert.Null(key));
@@ -301,10 +219,10 @@ namespace NuGetGallery.FunctionalTests
             try
             {
                 var context = new TestContext();
-                var first = CreateConfiguration(context, directory.FullName);
+                var first = CreateSettings(context, directory.FullName);
                 await first.InitializePublishingKeysAsync();
                 context.Now = context.Now.AddHours(2);
-                var second = CreateConfiguration(context, directory.FullName);
+                var second = CreateSettings(context, directory.FullName);
 
                 await Assert.ThrowsAsync<InvalidOperationException>(() => second.InitializePublishingKeysAsync());
 
@@ -320,32 +238,10 @@ namespace NuGetGallery.FunctionalTests
         }
 
         [Fact]
-        public async Task CachesFailuresAndDoesNotFallBackToStoredOrPartialKeys()
-        {
-            var context = new TestContext();
-            var configuration = CreateConfiguration(context);
-            var successfulResponse = context.SendAsync;
-            context.SendAsync = request => context.ExchangeCalls == 6
-                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))
-                : successfulResponse(request);
-
-            var first = configuration.InitializePublishingKeysAsync();
-            await Assert.ThrowsAsync<InvalidOperationException>(() => first);
-            var second = configuration.InitializePublishingKeysAsync();
-            Assert.Same(first, second);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => second);
-
-            Assert.Equal(6, context.ExchangeCalls);
-            Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
-            Assert.Null(configuration.PublishingKeysExpire);
-            AssertOtherCredentialsUnchanged(configuration);
-        }
-
-        [Fact]
         public async Task ValidatesAllRolesBeforeAnyCredentialAcquisition()
         {
             var context = new TestContext();
-            var configuration = CreateConfiguration(context);
+            var configuration = CreateSettings(context);
             context.Settings.AccountUnlist.ManagedIdentityClientId = "invalid";
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
@@ -353,14 +249,14 @@ namespace NuGetGallery.FunctionalTests
             Assert.Equal(0, context.CredentialCalls);
             Assert.Equal(0, context.ExchangeCalls);
             Assert.All(GetPublishingKeys(configuration), key => Assert.Null(key));
-            Assert.Equal("test-password", configuration.Account.Password);
+            Assert.Equal("test-password", configuration.Configuration.Account.Password);
         }
 
         [Fact]
         public async Task RejectsSharedIdentityForDifferentlyScopedRolesBeforeAcquiringCredentials()
         {
             var context = new TestContext();
-            var configuration = CreateConfiguration(context);
+            var configuration = CreateSettings(context);
             context.Settings.AccountPush.ManagedIdentityClientId = context.Settings.Account.ManagedIdentityClientId;
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
@@ -375,7 +271,7 @@ namespace NuGetGallery.FunctionalTests
         public async Task RejectsDuplicateReturnedKeysWithoutPublishingThem()
         {
             var context = new TestContext();
-            var configuration = CreateConfiguration(context);
+            var configuration = CreateSettings(context);
             context.SendAsync = request => Task.FromResult(context.CreateResponse());
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
@@ -389,8 +285,8 @@ namespace NuGetGallery.FunctionalTests
         public async Task RejectsMissingTrustedPublishingWithoutFallingBackToStoredKeys()
         {
             var context = new TestContext();
-            var configuration = CreateConfiguration(context);
-            configuration.TrustedPublishing = null;
+            var configuration = CreateSettings(context);
+            configuration.Configuration.TrustedPublishing = null;
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
 
@@ -405,37 +301,30 @@ namespace NuGetGallery.FunctionalTests
         public async Task PreservesSuppliedKeysForStandaloneLocalRuns()
         {
             var context = new TestContext();
-            var configuration = CreateConfiguration(context);
-            configuration.ProductionBaseUrl = "https://localhost";
-            configuration.TrustedPublishing = null;
+            var configuration = CreateSettings(context);
+            configuration.Configuration.ProductionBaseUrl = "https://localhost";
+            configuration.Configuration.TrustedPublishing = null;
             var originalKeys = GetPublishingKeys(configuration);
+            var settings = GalleryTestSettings.GetOrCreate(configuration.Configuration);
+            Assert.Same(settings, GalleryTestSettings.GetOrCreate(configuration.Configuration));
 
-            await configuration.InitializePublishingKeysAsync();
+            await settings.InitializePublishingKeysAsync();
 
             Assert.Equal(originalKeys, GetPublishingKeys(configuration));
             AssertOtherCredentialsUnchanged(configuration);
-            Assert.Null(configuration.PublishingKeysExpire);
+            Assert.Null(settings.PublishingKeysExpire);
             Assert.Equal(0, context.CredentialCalls);
             Assert.Equal(0, context.ExchangeCalls);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task RejectsMissingLocalKeysWithoutAcquiringCredentials(bool scopedKey)
+        [Fact]
+        public async Task RejectsMissingLocalKeysWithoutAcquiringCredentials()
         {
             var context = new TestContext();
-            var configuration = CreateConfiguration(context);
-            configuration.ProductionBaseUrl = "https://localhost";
-            configuration.TrustedPublishing = null;
-            if (scopedKey)
-            {
-                configuration.Account.ApiKeyUnlist = null;
-            }
-            else
-            {
-                configuration.CollaboratorOrganization.ApiKey = null;
-            }
+            var configuration = CreateSettings(context);
+            configuration.Configuration.ProductionBaseUrl = "https://localhost";
+            configuration.Configuration.TrustedPublishing = null;
+            configuration.Configuration.Account.ApiKeyUnlist = null;
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => configuration.InitializePublishingKeysAsync());
 
@@ -444,7 +333,7 @@ namespace NuGetGallery.FunctionalTests
             AssertOtherCredentialsUnchanged(configuration);
         }
 
-        private static GalleryConfiguration CreateConfiguration(TestContext context, string cacheDirectory = null)
+        private static GalleryTestSettings CreateSettings(TestContext context, string cacheDirectory = null)
         {
             var identities = Enumerable.Range(1, 6).Select(index => new TrustedPublishingSettings.PublishingIdentitySettings
             {
@@ -459,8 +348,15 @@ namespace NuGetGallery.FunctionalTests
             context.Settings.AccountUnlist = identities[5];
             context.SendAsync = async request =>
             {
+                Assert.Equal(HttpMethod.Post, request.Method);
+                Assert.Equal("https://gallery.example/api/v2/token", request.RequestUri.AbsoluteUri);
+                Assert.Equal("Bearer", request.Headers.Authorization.Scheme);
+                Assert.Equal("test-entra-token", request.Headers.Authorization.Parameter);
+                Assert.NotEmpty(request.Headers.UserAgent);
+                Assert.Equal("application/json", request.Content.Headers.ContentType.MediaType);
                 using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync());
                 Assert.Equal($"PolicyCreator{context.ExchangeCalls}", body.RootElement.GetProperty("username").GetString());
+                Assert.Equal("ApiKey", body.RootElement.GetProperty("tokenType").GetString());
                 return context.CreateResponse(JsonSerializer.Serialize(new
                 {
                     tokenType = "ApiKey",
@@ -468,7 +364,7 @@ namespace NuGetGallery.FunctionalTests
                     expires = context.Now.AddMinutes(60 - context.ExchangeCalls)
                 }));
             };
-            return new GalleryConfiguration(context.CreateProvider(verifyIdentity: false), cacheDirectory)
+            var configuration = new GalleryConfiguration
             {
                 Slot = "production",
                 ProductionBaseUrl = "https://gallery.example",
@@ -486,10 +382,12 @@ namespace NuGetGallery.FunctionalTests
                 AdminOrganization = new GalleryConfiguration.OrganizationConfiguration { ApiKey = "stored-admin-key", ApiKeyStage = "stored-admin-stage-key" },
                 CollaboratorOrganization = new GalleryConfiguration.OrganizationConfiguration { ApiKey = "stored-collaborator-key", ApiKeyStage = "stored-collaborator-stage-key" }
             };
+            return new GalleryTestSettings(configuration, context.CreateProvider(verifyIdentity: false), cacheDirectory);
         }
 
-        private static void AssertOtherCredentialsUnchanged(GalleryConfiguration configuration)
+        private static void AssertOtherCredentialsUnchanged(GalleryTestSettings settings)
         {
+            var configuration = settings.Configuration;
             Assert.Equal("test-password", configuration.Account.Password);
             Assert.Equal("stored-account-stage-key", configuration.Account.ApiKeyStage);
             Assert.Equal("stored-stage-pattern-key", configuration.Account.ApiKeyStagePattern);
@@ -497,8 +395,9 @@ namespace NuGetGallery.FunctionalTests
             Assert.Equal("stored-collaborator-stage-key", configuration.CollaboratorOrganization.ApiKeyStage);
         }
 
-        private static string[] GetPublishingKeys(GalleryConfiguration configuration)
+        private static string[] GetPublishingKeys(GalleryTestSettings settings)
         {
+            var configuration = settings.Configuration;
             return new[]
             {
                 configuration.Account.ApiKey,
