@@ -7,9 +7,13 @@ using System.Net.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NuGet.Services.Configuration;
 using NuGet.Services.KeyVault;
 
@@ -77,7 +81,13 @@ namespace Microsoft.PackageManagement.Search.Web
                 app.UseCors(configureCors);
             }
 
-            app.UseHsts();
+            // Autofac.Extensions.DependencyInjection 4.4.0 does not implement IServiceProviderIsService, so
+            // ActivatorUtilities cannot choose between HstsMiddleware's constructors and app.UseHsts() throws.
+            // Pass the arguments explicitly until we update to a more recent Autofac, then revert to app.UseHsts().
+            // https://github.com/NuGet/Engineering/issues/6677
+            app.UseMiddleware<HstsMiddleware>(
+                app.ApplicationServices.GetRequiredService<IOptions<HstsOptions>>(),
+                app.ApplicationServices.GetRequiredService<ILoggerFactory>());
 
             app.Use(async (context, next) =>
             {
