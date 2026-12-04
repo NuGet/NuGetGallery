@@ -105,10 +105,7 @@ namespace NuGetGallery
             {
                 // calculate the number of days since the package registration was created
                 // round to the nearest integer, with a min value of 1
-                // divide the total download count by this number
                 viewModel.TotalDaysSinceCreated = Convert.ToInt32(Math.Max(1, Math.Round((DateTime.UtcNow - packageHistory.Min(p => p.Created)).TotalDays)));
-                viewModel.DownloadsPerDay = viewModel.TotalDownloadCount / viewModel.TotalDaysSinceCreated; // for the package
-                viewModel.DownloadsPerDayLabel = viewModel.DownloadsPerDay < 1 ? "<1" : viewModel.DownloadsPerDay.ToNuGetNumberString();
 
                 // Lazily load the package types from the database.
                 viewModel.IsDotnetToolPackageType = isDotnetTool;
@@ -165,7 +162,6 @@ namespace NuGetGallery
             viewModel.LastEdited = package.LastEdited;
 
             viewModel.TotalDaysSinceCreated = 0;
-            viewModel.DownloadsPerDay = 0;
 
             viewModel.PushedBy = pushedBy;
 
