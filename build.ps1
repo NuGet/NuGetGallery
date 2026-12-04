@@ -121,8 +121,7 @@ Invoke-BuildStep 'Creating job packages from gallery solution' { `
             "src\DatabaseMigrationTools\DatabaseMigration.SupportRequest.nuspec",
             "src\DatabaseMigrationTools\DatabaseMigration.Validation.nuspec",
             "src\DatabaseMigrationTools\DatabaseMigration.CatalogValidation.nuspec",
-            "src\GalleryTools\Gallery.GalleryTools.nuspec",
-            "src\VerifyGitHubVulnerabilities\VerifyGitHubVulnerabilities.nuspec"
+            "src\GalleryTools\Gallery.GalleryTools.nuspec"
         $GalleryNuspecProjects | ForEach-Object {
             New-Package (Join-Path $PSScriptRoot $_) -Configuration $Configuration -BuildNumber $BuildNumber -Version $GalleryPackageVersion -Branch $Branch
         }
@@ -154,6 +153,7 @@ Invoke-BuildStep 'Creating job packages from jobs solution' {
             "src\NuGet.Jobs.GitHubIndexer\NuGet.Jobs.GitHubIndexer.nuspec",
             "src\GitHubVulnerabilities2Db\GitHubVulnerabilities2Db.nuspec",
             "src\GitHubVulnerabilities2v3\GitHubVulnerabilities2v3.nuspec",
+            "src\VerifyGitHubVulnerabilities\VerifyGitHubVulnerabilities.nuspec",
             "src\NuGet.Services.Revalidate\NuGet.Services.Revalidate.nuspec",
             "src\NuGet.Services.Staging.Promotion\NuGet.Services.Staging.Promotion.nuspec",
             "src\NuGet.Services.Validation.Orchestrator\Validation.Orchestrator.nuspec",

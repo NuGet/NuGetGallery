@@ -12,6 +12,7 @@ VerifyGitHubVulnerabilities.exe -Configuration appsettings.json -Instrumentation
 
 Setup for this command:
 
+1. Install the .NET 10 runtime.
 1. Install the certificate used to authenticate as our client Microsoft Entra ID app registration into your `CurrentUser` certificate store.
 1. Create a file called `appsettings.json` in the same driectory as the `VerifyGitHubVulnerabilities.exe`. The contents of this JSON file should look like the following:
 
