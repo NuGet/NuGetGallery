@@ -42,6 +42,105 @@ namespace NuGetGallery.Services.Authentication
                 Assert.Null(result.PolicyPropertyName);
             }
 
+            [Theory]
+            [InlineData(null, FederatedCredentialType.EntraIdServicePrincipal)]
+            [InlineData("", FederatedCredentialType.EntraIdServicePrincipal)]
+            [InlineData("   ", FederatedCredentialType.EntraIdServicePrincipal)]
+            [InlineData(null, FederatedCredentialType.AzureDevOps)]
+            [InlineData("", FederatedCredentialType.AzureDevOps)]
+            [InlineData("   ", FederatedCredentialType.AzureDevOps)]
+            public void RejectsEmptyOrWhitespaceCriteria(string? criteria, FederatedCredentialType type)
+            {
+                // Arrange
+                var user = new User("test-user");
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = type,
+                    PackageOwner = user,
+                    Criteria = criteria
+                };
+
+                // Act
+                var result = Target.ValidatePolicy(policy);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyValidationResultType.BadRequest, result.Type);
+                Assert.Equal($"Criteria must be provided for {type} policies.", result.UserMessage);
+                Assert.Equal(nameof(FederatedCredentialPolicy.Criteria), result.PolicyPropertyName);
+            }
+
+            [Theory]
+            [InlineData(FederatedCredentialType.EntraIdServicePrincipal, "invalid json")]
+            [InlineData(FederatedCredentialType.EntraIdServicePrincipal, "{\"tid\":\"c311b905-19a2-483e-a014-41d0fcdc99cf")]
+            [InlineData(FederatedCredentialType.AzureDevOps, "invalid json")]
+            [InlineData(FederatedCredentialType.AzureDevOps, "{\"pipelineId\":}")]
+            public void RejectsInvalidJsonCriteria(FederatedCredentialType type, string criteria)
+            {
+                // Arrange
+                var user = new User("test-user");
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = type,
+                    PackageOwner = user,
+                    Criteria = criteria
+                };
+
+                // Act
+                var result = Target.ValidatePolicy(policy);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyValidationResultType.BadRequest, result.Type);
+                Assert.Equal("The policy criteria value is not in a valid JSON format.", result.UserMessage);
+                Assert.Equal(nameof(FederatedCredentialPolicy.Criteria), result.PolicyPropertyName);
+            }
+
+            [Theory]
+            [InlineData(FederatedCredentialType.EntraIdServicePrincipal)]
+            [InlineData(FederatedCredentialType.AzureDevOps)]
+            public void RejectsNullCriteriaObject(FederatedCredentialType type)
+            {
+                // Arrange
+                var user = new User("test-user");
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = type,
+                    PackageOwner = user,
+                    Criteria = "null"
+                };
+
+                // Act
+                var result = Target.ValidatePolicy(policy);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyValidationResultType.BadRequest, result.Type);
+                Assert.Equal("The policy criteria value (null) is not in a valid JSON format.", result.UserMessage);
+                Assert.Equal(nameof(FederatedCredentialPolicy.Criteria), result.PolicyPropertyName);
+            }
+
+            [Theory]
+            [InlineData(FederatedCredentialType.EntraIdServicePrincipal, "{\"tid\":\"c311b905-19a2-483e-a014-41d0fcdc99cf\",\"oid\":\"d17083b8-74e0-46c6-b69f-764da2e6fc0e\"}")]
+            [InlineData(FederatedCredentialType.AzureDevOps, "{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"12345\"}")]
+            public void CallsBaseValidatePolicyForValidInput(FederatedCredentialType type, string criteria)
+            {
+                // Arrange
+                var user = new User("test-user");
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = type,
+                    PackageOwner = user,
+                    Criteria = criteria,
+                };
+
+                AllowedTenantIds = [TenantId.ToString()];
+
+                // Act
+                var result = Target.ValidatePolicy(policy);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyValidationResultType.Success, result.Type);
+                // The fact that we get Success indicates base.ValidatePolicy() was called and succeeded
+            }
+
             [Fact]
             public void RejectsWhenFederatedCredentialsDisabled()
             {
@@ -65,75 +164,8 @@ namespace NuGetGallery.Services.Authentication
                 Assert.Equal(nameof(FederatedCredentialPolicy.PackageOwner), result.PolicyPropertyName);
             }
 
-            [Theory]
-            [InlineData(null)]
-            [InlineData("")]
-            [InlineData("   ")]
-            public void RejectsEmptyOrWhitespaceCriteria(string? criteria)
-            {
-                // Arrange
-                var user = new User("test-user");
-                var policy = new FederatedCredentialPolicy
-                {
-                    Type = FederatedCredentialType.EntraIdServicePrincipal,
-                    PackageOwner = user,
-                    Criteria = criteria
-                };
-
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
-
-                // Act
-                var result = Target.ValidatePolicy(policy);
-
-                // Assert
-                Assert.Equal(FederatedCredentialPolicyValidationResultType.BadRequest, result.Type);
-                Assert.Equal("Criteria must be provided for Entra ID service principal policies.", result.UserMessage);
-                Assert.Equal(nameof(FederatedCredentialPolicy.Criteria), result.PolicyPropertyName);
-            }
-
             [Fact]
-            public void RejectsInvalidJsonCriteria()
-            {
-                // Arrange
-                var user = new User("test-user");
-                var policy = new FederatedCredentialPolicy
-                {
-                    Type = FederatedCredentialType.EntraIdServicePrincipal,
-                    PackageOwner = user,
-                    Criteria = "invalid json"
-                };
-
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
-
-                // Act & Assert
-                Assert.ThrowsAny<Exception>(() => Target.ValidatePolicy(policy));
-            }
-
-            [Fact]
-            public void RejectsNullCriteriaObject()
-            {
-                // Arrange
-                var user = new User("test-user");
-                var policy = new FederatedCredentialPolicy
-                {
-                    Type = FederatedCredentialType.EntraIdServicePrincipal,
-                    PackageOwner = user,
-                    Criteria = "null"
-                };
-
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
-
-                // Act
-                var result = Target.ValidatePolicy(policy);
-
-                // Assert
-                Assert.Equal(FederatedCredentialPolicyValidationResultType.BadRequest, result.Type);
-                Assert.Equal("Invalid criteria format for Entra ID service principal policy.", result.UserMessage);
-                Assert.Equal(nameof(FederatedCredentialPolicy.Criteria), result.PolicyPropertyName);
-            }
-
-            [Fact]
-            public void RejectsNotAllowedTenant()
+            public void RejectsNotAllowedTenantForEntraIdServicePrincipalPolicy()
             {
                 // Arrange
                 var user = new User("test-user");
@@ -145,7 +177,6 @@ namespace NuGetGallery.Services.Authentication
                     Criteria = JsonSerializer.Serialize(new EntraIdServicePrincipalCriteria(notAllowedTenantId, ObjectId))
                 };
 
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
                 AllowedTenantIds = [TenantId.ToString()]; // Only allow the default tenant
 
                 // Act
@@ -158,7 +189,7 @@ namespace NuGetGallery.Services.Authentication
             }
 
             [Fact]
-            public void RejectsWhenNoTenantsAllowed()
+            public void RejectsWhenNoTenantsAllowedForEntraIdServicePrincipalPolicy()
             {
                 // Arrange
                 var user = new User("test-user");
@@ -169,7 +200,6 @@ namespace NuGetGallery.Services.Authentication
                     Criteria = JsonSerializer.Serialize(new EntraIdServicePrincipalCriteria(TenantId, ObjectId))
                 };
 
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
                 AllowedTenantIds = []; // No tenants allowed
 
                 // Act
@@ -182,7 +212,7 @@ namespace NuGetGallery.Services.Authentication
             }
 
             [Fact]
-            public void AcceptsValidPolicyWithAllowedTenant()
+            public void AcceptsValidPolicyWithAllowedTenantForEntraIdServicePrincipalPolicy()
             {
                 // Arrange
                 var user = new User("test-user");
@@ -193,7 +223,6 @@ namespace NuGetGallery.Services.Authentication
                     Criteria = JsonSerializer.Serialize(new EntraIdServicePrincipalCriteria(TenantId, ObjectId))
                 };
 
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
                 AllowedTenantIds = [TenantId.ToString()];
 
                 // Act
@@ -207,7 +236,7 @@ namespace NuGetGallery.Services.Authentication
             }
 
             [Fact]
-            public void AcceptsValidPolicyWhenAllTenantsAllowed()
+            public void AcceptsValidPolicyWhenAllTenantsAllowedForEntraIdServicePrincipalPolicy()
             {
                 // Arrange
                 var user = new User("test-user");
@@ -218,7 +247,6 @@ namespace NuGetGallery.Services.Authentication
                     Criteria = JsonSerializer.Serialize(new EntraIdServicePrincipalCriteria(TenantId, ObjectId))
                 };
 
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
                 AllowedTenantIds = ["all"]; // All tenants allowed
 
                 // Act
@@ -232,7 +260,7 @@ namespace NuGetGallery.Services.Authentication
             }
 
             [Fact]
-            public void AcceptsValidPolicyWithCaseInsensitiveTenantMatching()
+            public void AcceptsValidPolicyWithCaseInsensitiveTenantMatchingForEntraIdServicePrincipalPolicy()
             {
                 // Arrange
                 var user = new User("test-user");
@@ -243,7 +271,6 @@ namespace NuGetGallery.Services.Authentication
                     Criteria = JsonSerializer.Serialize(new EntraIdServicePrincipalCriteria(TenantId, ObjectId))
                 };
 
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
                 AllowedTenantIds = [TenantId.ToString().ToUpperInvariant()]; // Uppercase tenant ID
 
                 // Act
@@ -257,7 +284,7 @@ namespace NuGetGallery.Services.Authentication
             }
 
             [Fact]
-            public void AcceptsValidPolicyWithMultipleAllowedTenants()
+            public void AcceptsValidPolicyWithMultipleAllowedTenantsForEntraIdServicePrincipalPolicy()
             {
                 // Arrange
                 var user = new User("test-user");
@@ -268,7 +295,6 @@ namespace NuGetGallery.Services.Authentication
                     Criteria = JsonSerializer.Serialize(new EntraIdServicePrincipalCriteria(TenantId, ObjectId))
                 };
 
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
                 AllowedTenantIds = [
                     "d8f0bfc3-5def-4079-b08c-618832b6ae16",
                     TenantId.ToString(),
@@ -286,26 +312,52 @@ namespace NuGetGallery.Services.Authentication
             }
 
             [Fact]
-            public void CallsBaseValidatePolicyForValidInput()
+            public void RejectsWhenAzureDevOpsCredentialsDisabled()
             {
                 // Arrange
                 var user = new User("test-user");
                 var policy = new FederatedCredentialPolicy
                 {
-                    Type = FederatedCredentialType.EntraIdServicePrincipal,
+                    Type = FederatedCredentialType.AzureDevOps,
                     PackageOwner = user,
-                    Criteria = JsonSerializer.Serialize(new EntraIdServicePrincipalCriteria(TenantId, ObjectId))
+                    Criteria = JsonSerializer.Serialize(new { organizationId = OrganizationId, pipelineId = PipelineId }),
                 };
 
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(user)).Returns(true);
-                AllowedTenantIds = [TenantId.ToString()];
+                FeatureFlagService.Setup(x => x.CanUseAzureDevOpsCredentials(user)).Returns(false);
 
                 // Act
                 var result = Target.ValidatePolicy(policy);
 
                 // Assert
-                Assert.Equal(FederatedCredentialPolicyValidationResultType.Success, result.Type);
-                // The fact that we get Success indicates base.ValidatePolicy() was called and succeeded
+                Assert.Equal(FederatedCredentialPolicyValidationResultType.BadRequest, result.Type);
+                Assert.Equal("The package owner 'test-user' is not enabled to use Azure DevOps credentials.", result.UserMessage);
+                Assert.Equal(nameof(FederatedCredentialPolicy.PackageOwner), result.PolicyPropertyName);
+            }
+
+            [Theory]
+            [InlineData("{\"organizationId\":\"   \",\"pipelineId\":\" \"}", "The policy criteria value is not valid: The organization ID and pipeline ID are invalid.")]
+            [InlineData("{\"organizationId\":\"   \",\"pipelineId\":\"12345\"}", "The policy criteria value is not valid: The organization ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1\",\"pipelineId\":\"12345\"}", "The policy criteria value is not valid: The organization ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\" \"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"abcde\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            public void RejectsInvalidCriteriaForAzureDevOpsPolicy(string criteria, string expectedUserMessage)
+            {
+                // Arrange
+                var user = new User("test-user");
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = FederatedCredentialType.AzureDevOps,
+                    PackageOwner = user,
+                    Criteria = criteria,
+                };
+
+                // Act
+                var result = Target.ValidatePolicy(policy);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyValidationResultType.BadRequest, result.Type);
+                Assert.Equal(expectedUserMessage, result.UserMessage);
+                Assert.Equal(nameof(FederatedCredentialPolicy.Criteria), result.PolicyPropertyName);
             }
         }
 
@@ -448,7 +500,7 @@ namespace NuGetGallery.Services.Authentication
             }
         }
 
-        public class TheEvaluatePolicyMethod : EntraIdTokenValidatorFacts
+        public class TheEvaluatePolicyMethodForEntraIdServicePrincipalPolicy : EntraIdTokenValidatorFacts
         {
             [Fact]
             public async Task ReturnsNotApplicableForNonEntraIdPolicy()
@@ -478,7 +530,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task RejectsMissingClaim(string claim)
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 var policy = new FederatedCredentialPolicy
                 {
                     Type = FederatedCredentialType.EntraIdServicePrincipal,
@@ -512,7 +563,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task RejectsInvalidCredentialType()
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 var policy = new FederatedCredentialPolicy
                 {
                     Type = FederatedCredentialType.EntraIdServicePrincipal,
@@ -545,7 +595,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task RejectsInvalidIdentityType()
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 var policy = new FederatedCredentialPolicy
                 {
                     Type = FederatedCredentialType.EntraIdServicePrincipal,
@@ -578,7 +627,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task RejectsInvalidVersion()
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 var policy = new FederatedCredentialPolicy
                 {
                     Type = FederatedCredentialType.EntraIdServicePrincipal,
@@ -611,7 +659,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task RejectsOidNotMatchingSub()
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 var policy = new FederatedCredentialPolicy
                 {
                     Type = FederatedCredentialType.EntraIdServicePrincipal,
@@ -644,7 +691,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task RejectsWrongTenantId()
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 var policy = new FederatedCredentialPolicy
                 {
                     Type = FederatedCredentialType.EntraIdServicePrincipal,
@@ -677,7 +723,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task RejectsNotAllowedTenantId()
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 AllowedTenantIds = ["different-tenant-id"];
 
                 var policy = new FederatedCredentialPolicy
@@ -712,7 +757,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task RejectsWrongObjectId()
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 var differentObjectId = new Guid("d8f0bfc3-5def-4079-b08c-618832b6ae16");
                 var policy = new FederatedCredentialPolicy
                 {
@@ -746,8 +790,6 @@ namespace NuGetGallery.Services.Authentication
             public async Task ReturnsSuccessForValidPolicy()
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
-
                 var policy = new FederatedCredentialPolicy
                 {
                     Type = FederatedCredentialType.EntraIdServicePrincipal,
@@ -807,15 +849,16 @@ namespace NuGetGallery.Services.Authentication
                 Assert.Equal("The package owner 'test-user' is not enabled to use federated credentials.", result.Error);
             }
 
-            [Fact]
-            public async Task RejectsInvalidCriteriaJson()
+            [Theory]
+            [InlineData("invalid json")]
+            [InlineData("{\"tid\":\"c311b905-19a2-483e-a014-41d0fcdc99cf")]
+            public async Task RejectsInvalidCriteriaJson(string criteria)
             {
                 // Arrange
-                FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(PackageOwner)).Returns(true);
                 var policy = new FederatedCredentialPolicy
                 {
                     Type = FederatedCredentialType.EntraIdServicePrincipal,
-                    Criteria = "invalid",
+                    Criteria = criteria,
                     PackageOwner = PackageOwner
                 };
 
@@ -831,8 +874,348 @@ namespace NuGetGallery.Services.Authentication
 
                 var token = CreateToken(claims);
 
-                // Act & Assert
-                await Assert.ThrowsAnyAsync<Exception>(() => Target.EvaluatePolicyAsync(policy, token));
+                // Act
+                var result = await Target.EvaluatePolicyAsync(policy, token);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyResultType.Unauthorized, result.Type);
+                Assert.False(result.IsErrorDisclosable);
+                Assert.Equal("The policy criteria value is not in a valid JSON format.", result.Error);
+            }
+        }
+
+        public class TheEvaluatePolicyMethodForAzureDevOpsPolicy : EntraIdTokenValidatorFacts
+        {
+            [Theory]
+            [InlineData("idtyp")]
+            [InlineData("xms_attr")]
+            public async Task RejectsMissingClaim(string claim)
+            {
+                // Arrange
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = FederatedCredentialType.AzureDevOps,
+                    Criteria = JsonSerializer.Serialize(new { organizationId = OrganizationId, pipelineId = PipelineId }),
+                    PackageOwner = PackageOwner,
+                };
+
+                var attributeClaimValue = new Dictionary<string, object>
+                {
+                    {
+                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                        {
+                            { "org_id", OrganizationId },
+                            { "def_id", PipelineId },
+                        }
+                    }
+                };
+
+                var claims = new Dictionary<string, object>
+                {
+                    { "idtyp", "fmi" },
+                    { "xms_attr", attributeClaimValue },
+                };
+                claims.Remove(claim);
+
+                var token = CreateToken(claims);
+
+                // Act
+                var result = await Target.EvaluatePolicyAsync(policy, token);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyResultType.Unauthorized, result.Type);
+                Assert.False(result.IsErrorDisclosable);
+                Assert.Equal($"The JSON Web Token is missing the required claim '{claim}'.", result.Error);
+            }
+
+            [Fact]
+            public async Task RejectsInvalidIdentityTypeClaimValue()
+            {
+                // Arrange
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = FederatedCredentialType.AzureDevOps,
+                    Criteria = JsonSerializer.Serialize(new { organizationId = OrganizationId, pipelineId = PipelineId }),
+                    PackageOwner = PackageOwner,
+                };
+
+                var attributeClaimValue = new Dictionary<string, object>
+                {
+                    {
+                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                        {
+                            { "org_id", OrganizationId },
+                            { "def_id", PipelineId },
+                        }
+                    }
+                };
+
+                var claims = new Dictionary<string, object>
+                {
+                    { "idtyp", "app" },
+                    { "xms_attr", attributeClaimValue },
+                };
+
+                var token = CreateToken(claims);
+
+                // Act
+                var result = await Target.EvaluatePolicyAsync(policy, token);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyResultType.Unauthorized, result.Type);
+                Assert.False(result.IsErrorDisclosable);
+                Assert.Equal("The JSON Web Token claim 'idtyp' has value 'app' which does not match the policy.", result.Error);
+            }
+
+            public static IEnumerable<object[]> AttributeClaimValue_Data
+            {
+                get
+                {
+                    yield return new object[] { new Dictionary<string, object>
+                                                {
+                                                    {
+                                                        "rISbSSETf0KqFyZ8ppdXmB", new Dictionary<string, object>
+                                                        {
+                                                            { "org_id", "0c25520f-c7eb-4bc1-919c-3870a18620ef" },
+                                                            { "def_id", "12345" },
+                                                        }
+                                                    }
+                                                },
+                                                "The xms_attr claim in the JSON web token does not contain the valid namespace." };
+                    yield return new object[] { new Dictionary<string, object>
+                                                {
+                                                    {
+                                                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                                                        {
+                                                            { "def_id", "12345" },
+                                                        }
+                                                    }
+                                                },
+                                                "The xms_attr claim in the JSON web token does not contain the valid organization Id." };
+                    yield return new object[] { new Dictionary<string, object>
+                                                {
+                                                    {
+                                                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                                                        {
+                                                            { "org_id", "0c25520f-c7eb-4bc1-919c-3870a18620ef" },
+                                                        }
+                                                    }
+                                                },
+                                                "The xms_attr claim in the JSON web token does not contain the valid pipeline Id." };
+                    yield return new object[] { new Dictionary<string, object>
+                                                {
+                                                    {
+                                                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                                                        {
+                                                            { "org_id", "0c25520f-c7eb-4bc1-919c-3870a18620eg" },
+                                                            { "def_id", "12345" },
+                                                        }
+                                                    }
+                                                },
+                                                "The organization Id in the JSON web token does not match the policy." };
+                    yield return new object[] { new Dictionary<string, object>
+                                                {
+                                                    {
+                                                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                                                        {
+                                                            { "org_id", "0c25520f-c7eb-4bc1-919c-3870a18620ef" },
+                                                            { "def_id", "12346" },
+                                                        }
+                                                    }
+                                                },
+                                                "The pipeline Id in the JSON web token does not match the policy." };
+                }
+            }
+
+            [Theory]
+            [MemberData(nameof(AttributeClaimValue_Data))]
+            public async Task RejectsInvalidAttributeClaimValue(IDictionary<string, object> attributeClaimValue, string error)
+            {
+                // Arrange
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = FederatedCredentialType.AzureDevOps,
+                    Criteria = JsonSerializer.Serialize(new { organizationId = OrganizationId, pipelineId = PipelineId }),
+                    PackageOwner = PackageOwner,
+                };
+
+                var claims = new Dictionary<string, object>
+                {
+                    { "idtyp", "fmi" },
+                    { "xms_attr", attributeClaimValue },
+                };
+
+                var token = CreateToken(claims);
+
+                // Act
+                var result = await Target.EvaluatePolicyAsync(policy, token);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyResultType.Unauthorized, result.Type);
+                Assert.False(result.IsErrorDisclosable);
+                Assert.Equal(error, result.Error);
+            }
+
+            [Theory]
+            [InlineData("invalid json")]
+            [InlineData("{\"pipelineId\":}")]
+            public async Task RejectsInvalidCriteriaJson(string criteria)
+            {
+                // Arrange
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = FederatedCredentialType.AzureDevOps,
+                    Criteria = criteria,
+                    PackageOwner = PackageOwner
+                };
+
+                var attributeClaimValue = new Dictionary<string, object>
+                {
+                    {
+                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                        {
+                            { "org_id", OrganizationId },
+                            { "def_id", PipelineId },
+                        }
+                    }
+                };
+
+                var claims = new Dictionary<string, object>
+                {
+                    { "idtyp", "fmi" },
+                    { "xms_attr", attributeClaimValue },
+                };
+
+                var token = CreateToken(claims);
+
+                // Act
+                var result = await Target.EvaluatePolicyAsync(policy, token);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyResultType.Unauthorized, result.Type);
+                Assert.False(result.IsErrorDisclosable);
+                Assert.Equal("The policy criteria value is not in a valid JSON format.", result.Error);
+            }
+
+            [Theory]
+            [InlineData("{\"organizationId\":\"   \",\"pipelineId\":\" \"}", "The policy criteria value is not valid: The organization ID and pipeline ID are invalid.")]
+            [InlineData("{\"organizationId\":\"   \",\"pipelineId\":\"12345\"}", "The policy criteria value is not valid: The organization ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1\",\"pipelineId\":\"12345\"}", "The policy criteria value is not valid: The organization ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\" \"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"abcde\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            public async Task RejectsInvalidCriteria(string criteria, string error)
+            {
+                // Arrange
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = FederatedCredentialType.AzureDevOps,
+                    Criteria = criteria,
+                    PackageOwner = PackageOwner,
+                };
+
+                var attributeClaimValue = new Dictionary<string, object>
+                {
+                    {
+                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                        {
+                            { "org_id", OrganizationId },
+                            { "def_id", PipelineId },
+                        }
+                    }
+                };
+
+                var claims = new Dictionary<string, object>
+                {
+                    { "idtyp", "fmi" },
+                    { "xms_attr", attributeClaimValue },
+                };
+
+                var token = CreateToken(claims);
+
+                // Act
+                var result = await Target.EvaluatePolicyAsync(policy, token);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyResultType.Unauthorized, result.Type);
+                Assert.False(result.IsErrorDisclosable);
+                Assert.Equal(error, result.Error);
+            }
+
+            [Fact]
+            public async Task RejectsWhenFeatureFlagDisabled()
+            {
+                // Arrange
+                FeatureFlagService.Setup(x => x.CanUseAzureDevOpsCredentials(PackageOwner)).Returns(false);
+
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = FederatedCredentialType.AzureDevOps,
+                    Criteria = JsonSerializer.Serialize(new { organizationId = OrganizationId, pipelineId = PipelineId }),
+                    PackageOwner = PackageOwner,
+                };
+
+                var attributeClaimValue = new Dictionary<string, object>
+                {
+                    {
+                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                        {
+                            { "org_id", OrganizationId },
+                            { "def_id", PipelineId },
+                        }
+                    }
+                };
+
+                var claims = new Dictionary<string, object>
+                {
+                    { "idtyp", "fmi" },
+                    { "xms_attr", attributeClaimValue },
+                };
+
+                var token = CreateToken(claims);
+
+                // Act
+                var result = await Target.EvaluatePolicyAsync(policy, token);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyResultType.Unauthorized, result.Type);
+                Assert.Equal("The package owner 'test-user' is not enabled to use Azure DevOps credentials.", result.Error);
+            }
+
+            [Fact]
+            public async Task ReturnsSuccessForValidPolicy()
+            {
+                // Arrange
+                var policy = new FederatedCredentialPolicy
+                {
+                    Type = FederatedCredentialType.AzureDevOps,
+                    Criteria = JsonSerializer.Serialize(new { organizationId = OrganizationId, pipelineId = PipelineId }),
+                    PackageOwner = PackageOwner,
+                };
+
+                var attributeClaimValue = new Dictionary<string, object>
+                {
+                    {
+                        "rISbSSETf0KqFyZ8ppdXmA", new Dictionary<string, object>
+                        {
+                            { "org_id", OrganizationId },
+                            { "def_id", PipelineId },
+                        }
+                    }
+                };
+
+                var claims = new Dictionary<string, object>
+                {
+                    { "idtyp", "fmi" },
+                    { "xms_attr", attributeClaimValue },
+                };
+
+                var token = CreateToken(claims);
+
+                // Act
+                var result = await Target.EvaluatePolicyAsync(policy, token);
+
+                // Assert
+                Assert.Equal(FederatedCredentialPolicyResultType.Success, result.Type);
             }
         }
 
@@ -845,11 +1228,16 @@ namespace NuGetGallery.Services.Authentication
             JsonWebTokenHandler = new Mock<JsonWebTokenHandler>();
             Configuration = new Mock<IFederatedCredentialConfiguration>();
             FeatureFlagService = new Mock<IFeatureFlagService>();
+            FeatureFlagService.Setup(x => x.CanUseFederatedCredentials(It.IsAny<User>())).Returns(true);
+            FeatureFlagService.Setup(x => x.CanUseAzureDevOpsCredentials(It.IsAny<User>())).Returns(true);
 
             TenantId = new Guid("c311b905-19a2-483e-a014-41d0fcdc99cf");
             ObjectId = new Guid("d17083b8-74e0-46c6-b69f-764da2e6fc0e");
             Issuer = $"https://login.microsoftonline.com/{TenantId}/v2.0";
             AllowedTenantIds = [TenantId.ToString()];
+
+            OrganizationId = "0c25520f-c7eb-4bc1-919c-3870a18620ef";
+            PipelineId = "12345";
 
             PackageOwner = new User("test-user");
 
@@ -873,6 +1261,8 @@ namespace NuGetGallery.Services.Authentication
         public Guid ObjectId { get; }
         public string Issuer { get; set; }
         public string[] AllowedTenantIds { get; set; }
+        public string OrganizationId { get; }
+        public string PipelineId { get; }
         public User PackageOwner { get; }
 
         public JsonWebToken Token

@@ -370,6 +370,11 @@ namespace GitHubVulnerabilities2Db.Fakes
             throw new NotImplementedException();
         }
 
+        public bool IsPackageStagingEnabled(User user)
+        {
+            throw new NotImplementedException();
+        }
+
         public bool IsApiKeyReductionDateEnabled()
         {
             throw new NotImplementedException();
@@ -381,6 +386,11 @@ namespace GitHubVulnerabilities2Db.Fakes
         }
 
         public bool IsInvalidPackageIdAllowedForExistingPackages()
+        {
+            throw new NotImplementedException();
+        }
+
+        public bool CanUseAzureDevOpsCredentials(User user)
         {
             throw new NotImplementedException();
         }

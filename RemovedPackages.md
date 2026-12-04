@@ -257,6 +257,42 @@ Scanning is not perfect. Community partnership is a very valuable part of the ov
 |    DIP.Api 99.0.0                            |    08/11/2026    |   Malware  |
 |    DIP.IoC 99.0.0                            |    08/11/2026    |   Malware  |
 |    DIP.Infrastructure 99.0.0                 |    08/11/2026    |   Malware  |
+|    lookwater.client.app                       |    09/25/2026    |   Untrustworthy  |
+|    lookwater.js.app                           |    09/25/2026    |   Untrustworthy  |
+|    IR.Infrastructure.DataService.Core         |    10/27/2026    |   Potentially Malicious  |
+|    IR.DantUI                                  |    10/27/2026    |   Potentially Malicious  |
+|    IR.OscarUI                                 |    10/27/2026    |   Potentially Malicious  |
+|    IR.Infrastructure.Core                     |    10/27/2026    |   Potentially Malicious  |
+|    IR.iplus32                                 |    10/27/2026    |   Potentially Malicious  |
+|    Web3TotalButton                            |    10/27/2026    |   Malware  |
+|    Hardhat.Env 1.0.0                          |    10/29/2026    |   Malware  |
+|    EnvParse.Kit 1.0.0                         |    10/29/2026    |   Malware  |
+|    DotEnv.Lite 1.0.0                          |    10/29/2026    |   Malware  |
+|    Mcp.EnvTools 1.0.0                         |    10/29/2026    |   Malware  |
+|    miniClockLibrary                           |    10/29/2026    |   Malware  |
+|    SplashLibrary                              |    10/29/2026    |   Malware  |
+|    miniClickerLibrary                         |    10/29/2026    |   Malware  |
+|    miniClickerLib                             |    10/29/2026    |   Malware  |
+|    3018                                       |    10/29/2026    |   Malware  |
+|    VS_Builder.MSBuildAnalyzer                 |    11/02/2026    |   Malware  |
+|    VS_Builder.WinUI3Controls                  |    11/02/2026    |   Malware  |
+|    HappyOne.MSBuildAnalyzer                   |    11/06/2026    |   Malware  |
+|    HappyOne.WinUI3Controls                    |    11/06/2026    |   Malware  |
+|    RevertButtonIcon                           |    11/06/2026    |   Malware  |
+|    SetButtonColor                             |    11/06/2026    |   Malware  |
+|    InitializeCustomButton                     |    11/06/2026    |   Malware  |
+|    HappyLee.HelloWorldUtil                    |    11/06/2026    |   Malware  |
+|    WinUI3IconButton                           |    11/06/2026    |   Malware  |
+|    WindowsAccentColorName                     |    11/06/2026    |   Malware  |
+|    StyledAppButton                            |    11/06/2026    |   Malware  |
+|    StyledComponent                            |    11/06/2026    |   Malware  |
+|    HelloHappyNuGet                            |    11/06/2026    |   Malware  |
+|    asms.probec                                |    11/11/2026    |   Malware  |
+|    asms.import.contracts                      |    11/11/2026    |   Malware  |
+|    asms.probeb                                |    11/11/2026    |   Malware  |
+|    autostoremanagementsystem.import.contracts |    11/11/2026    |   Malware  |
+|    ElementLogic                               |    11/11/2026    |   Malware  |
+|    rdkcxnksxn.micjpgauq.egihpi                |    11/16/2026    |   Malware  |
 
 Legend:
 - Copyright violation - Uses someone else's copyrighted or trademarked material without permission.

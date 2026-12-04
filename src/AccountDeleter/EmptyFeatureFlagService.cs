@@ -364,6 +364,11 @@ namespace NuGetGallery.AccountDeleter
             throw new NotImplementedException();
         }
 
+        public bool IsPackageStagingEnabled(User user)
+        {
+            throw new NotImplementedException();
+        }
+
         public bool IsApiKeyReductionDateEnabled()
         {
             throw new NotImplementedException();
@@ -380,6 +385,11 @@ namespace NuGetGallery.AccountDeleter
         }
 
         public bool IsApiKeyExpirationRestricted()
+        {
+            throw new NotImplementedException();
+        }
+
+        public bool CanUseAzureDevOpsCredentials(User user)
         {
             throw new NotImplementedException();
         }
