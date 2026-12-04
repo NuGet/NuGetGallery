@@ -110,7 +110,7 @@ namespace GitHubVulnerabilities2Db
 
             containerBuilder
                 .RegisterType<ThrowingSecurityPolicyService>()
-                .As<ISecurityPolicyService>();
+                .As<ISecurityPolicySubscriptionService>();
 
             containerBuilder
                 .RegisterType<FakeFeatureFlagService>()

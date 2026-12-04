@@ -31,7 +31,7 @@ namespace NuGetGallery
 
         private readonly IAuditingService _auditingService;
         private readonly ITelemetryService _telemetryService;
-        private readonly ISecurityPolicyService _securityPolicyService;
+        private readonly ISecurityPolicySubscriptionService _securityPolicyService;
         private readonly IEntitiesContext _entitiesContext;
         private readonly IContentObjectService _contentObjectService;
         private readonly IFeatureFlagService _featureFlagService;
@@ -43,7 +43,7 @@ namespace NuGetGallery
             IEntityRepository<Certificate> certificateRepository,
             IAuditingService auditingService,
             ITelemetryService telemetryService,
-            ISecurityPolicyService securityPolicyService,
+            ISecurityPolicySubscriptionService securityPolicyService,
             IEntitiesContext entitiesContext,
             IContentObjectService contentObjectService,
             IFeatureFlagService featureFlagService)

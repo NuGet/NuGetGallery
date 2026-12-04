@@ -32,6 +32,13 @@
     <Compile Remove="UserManagement\*.cs" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <Compile Include="Security\ISecurityPolicySubscriptionService.cs" />
+    <Compile Include="Security\IUserSecurityPolicySubscription.cs" />
+    <Compile Include="Security\SecurityPolicySubscriptionService.cs" />
+    <Compile Include="Security\UserSecurityPolicySubscriptionContext.cs" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <Reference Include="System.Configuration" />
     <Reference Include="System.Web.Extensions" />

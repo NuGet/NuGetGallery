@@ -11,11 +11,11 @@ namespace NuGetGallery.Security
     /// </summary>
     public class UserSecurityPolicySubscriptionContext
     {
-        public ISecurityPolicyService PolicyService { get; }
+        public ISecurityPolicySubscriptionService PolicyService { get; }
 
         public User User { get; }
 
-        public UserSecurityPolicySubscriptionContext(ISecurityPolicyService policyService, User user)
+        public UserSecurityPolicySubscriptionContext(ISecurityPolicySubscriptionService policyService, User user)
         {
             PolicyService = policyService ?? throw new ArgumentNullException(nameof(policyService));
             User = user ?? throw new ArgumentNullException(nameof(user));

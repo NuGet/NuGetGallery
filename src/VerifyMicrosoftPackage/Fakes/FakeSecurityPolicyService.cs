@@ -4,30 +4,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Web;
 using NuGet.Services.Entities;
 using NuGetGallery.Security;
 
 namespace NuGet.VerifyMicrosoftPackage.Fakes
 {
-    public class FakeSecurityPolicyService : ISecurityPolicyService
+    public class FakeSecurityPolicyService : ISecurityPolicySubscriptionService
     {
         public IEnumerable<IUserSecurityPolicySubscription> Subscriptions => throw new NotImplementedException();
-
-        public Task<SecurityPolicyResult> EvaluateOrganizationPoliciesAsync(SecurityPolicyAction action, Organization organization, User account)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<SecurityPolicyResult> EvaluatePackagePoliciesAsync(SecurityPolicyAction action, Package package, User currentUser, User owner, HttpContextBase httpContext)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<SecurityPolicyResult> EvaluateUserPoliciesAsync(SecurityPolicyAction action, User user, HttpContextBase httpContext)
-        {
-            throw new NotImplementedException();
-        }
 
         public bool IsSubscribed(User user, string subscriptionName)
         {

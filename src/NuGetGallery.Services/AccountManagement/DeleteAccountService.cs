@@ -26,7 +26,7 @@ namespace NuGetGallery
         private readonly IPackageUpdateService _packageUpdateService;
         private readonly IPackageOwnershipManagementService _packageOwnershipManagementService;
         private readonly IReservedNamespaceService _reservedNamespaceService;
-        private readonly ISecurityPolicyService _securityPolicyService;
+        private readonly ISecurityPolicySubscriptionService _securityPolicyService;
         private readonly IAuthenticationService _authService;
         private readonly IEntityRepository<PackageDeprecation> _deprecationRepository;
         private readonly IEntityRepository<User> _userRepository;
@@ -48,7 +48,7 @@ namespace NuGetGallery
             IPackageUpdateService packageUpdateService,
             IPackageOwnershipManagementService packageOwnershipManagementService,
             IReservedNamespaceService reservedNamespaceService,
-            ISecurityPolicyService securityPolicyService,
+            ISecurityPolicySubscriptionService securityPolicyService,
             IAuthenticationService authService,
             ISupportRequestService supportRequestService,
             IEditableFeatureFlagStorageService featureFlagService,

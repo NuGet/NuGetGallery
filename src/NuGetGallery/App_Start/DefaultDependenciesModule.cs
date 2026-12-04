@@ -399,6 +399,7 @@ namespace NuGetGallery
             builder.RegisterType<SecurityPolicyService>()
                 .AsSelf()
                 .As<ISecurityPolicyService>()
+                .As<ISecurityPolicySubscriptionService>()
                 .InstancePerLifetimeScope();
 
             builder.RegisterType<ReservedNamespaceService>()

@@ -17,7 +17,7 @@ namespace NuGetGallery.Security
     /// <summary>
     /// Service that looks up and evaluates security policies for attributed controller actions.
     /// </summary>
-    public class SecurityPolicyService : ISecurityPolicyService
+    public class SecurityPolicyService : SecurityPolicySubscriptionService, ISecurityPolicyService
     {
         private static Lazy<IEnumerable<UserSecurityPolicyHandler>> _userHandlers
             = new Lazy<IEnumerable<UserSecurityPolicyHandler>>(CreateUserHandlers);
@@ -33,13 +33,6 @@ namespace NuGetGallery.Security
         private readonly Lazy<IUserService> _userService;
         private readonly Lazy<IPackageOwnershipManagementService> _packageOwnershipManagementService;
         private readonly ITelemetryService _telemetryService;
-
-        protected IEntitiesContext EntitiesContext { get; set; }
-
-        protected IAuditingService Auditing { get; set; }
-
-        protected IDiagnosticsSource Diagnostics { get; set; }
-
         protected IAppConfiguration Configuration { get; set; }
 
         protected IUserSecurityPolicySubscription DefaultSubscription { get; set; }
@@ -59,22 +52,40 @@ namespace NuGetGallery.Security
             Lazy<IPackageOwnershipManagementService> packageOwnershipManagementService,
             ITelemetryService telemetryService,
             MicrosoftTeamSubscription microsoftTeamSubscription = null)
+            : base(
+                entitiesContext,
+                auditing,
+                GetDiagnosticsSource(diagnostics),
+                GetSubscriptions(microsoftTeamSubscription))
         {
-            EntitiesContext = entitiesContext ?? throw new ArgumentNullException(nameof(entitiesContext));
-            Auditing = auditing ?? throw new ArgumentNullException(nameof(auditing));
-
-            if (diagnostics == null)
-            {
-                throw new ArgumentNullException(nameof(diagnostics));
-            }
-
-            Diagnostics = diagnostics.SafeGetSource(nameof(SecurityPolicyService));
             Configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
             DefaultSubscription = new DefaultSubscription();
             MicrosoftTeamSubscription = microsoftTeamSubscription;
             _packageOwnershipManagementService = packageOwnershipManagementService ?? throw new ArgumentNullException(nameof(packageOwnershipManagementService));
             _userService = userService ?? throw new ArgumentNullException(nameof(userService));
             _telemetryService = telemetryService ?? throw new ArgumentNullException(nameof(telemetryService));
+        }
+
+        private static IDiagnosticsSource GetDiagnosticsSource(IDiagnosticsService diagnostics)
+        {
+            if (diagnostics == null)
+            {
+                throw new ArgumentNullException(nameof(diagnostics));
+            }
+
+            return diagnostics.SafeGetSource(nameof(SecurityPolicyService));
+        }
+
+        private static IEnumerable<IUserSecurityPolicySubscription> GetSubscriptions(
+            MicrosoftTeamSubscription microsoftTeamSubscription)
+        {
+            return new IUserSecurityPolicySubscription[]
+            {
+                _controlRequiredSignerPolicy,
+                _automaticallyOverwriteRequiredSignerPolicy,
+                _organizationTenantPolicy,
+                microsoftTeamSubscription
+            };
         }
 
         /// <summary>
@@ -97,25 +108,6 @@ namespace NuGetGallery.Security
             {
                 return _packageHandlers.Value;
             }
-        }
-
-        /// <summary>
-        /// Available policy subscriptions.
-        /// </summary>
-        public virtual IEnumerable<IUserSecurityPolicySubscription> Subscriptions
-        {
-            get
-            {
-                yield return _controlRequiredSignerPolicy;
-                yield return _automaticallyOverwriteRequiredSignerPolicy;
-                yield return _organizationTenantPolicy;
-                yield return MicrosoftTeamSubscription;
-            }
-        }
-
-        private IUserSecurityPolicySubscription GetSubscription(User user, string subscriptionName)
-        {
-            return Subscriptions.FirstOrDefault(s => s.SubscriptionName.Equals(subscriptionName, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -315,180 +307,6 @@ namespace NuGetGallery.Security
                 default:
                     throw new NotSupportedException($"Policy action '{nameof(policyAction)}' is not supported");
             }
-        }
-
-        /// <summary>
-        /// Check if a user is subscribed to one or more security policies.
-        /// </summary>
-        public bool IsSubscribed(User user, string subscriptionName)
-        {
-            if (string.IsNullOrEmpty(subscriptionName))
-            {
-                throw new ArgumentException(nameof(subscriptionName));
-            }
-
-            var subscription = GetSubscription(user, subscriptionName);
-            if (subscription == null)
-            {
-                throw new NotSupportedException($"Subscription '{subscriptionName}' not found.");
-            }
-
-            return IsSubscribed(user, subscription);
-        }
-
-        /// <summary>
-        /// Check if a user is subscribed to one or more security policies.
-        /// </summary>
-        public bool IsSubscribed(User user, IUserSecurityPolicySubscription subscription)
-        {
-            if (user == null)
-            {
-                throw new ArgumentNullException(nameof(user));
-            }
-            if (subscription == null)
-            {
-                throw new ArgumentNullException(nameof(subscription));
-            }
-
-            var subscribed = FindPolicies(user, subscription);
-            var required = subscription.Policies;
-
-            return required.All(rp => 
-                    subscribed.Any(sp => 
-                        string.Equals(sp.Name, rp.Name, StringComparison.OrdinalIgnoreCase)
-                        && string.Equals(sp.Subscription, rp.Subscription, StringComparison.OrdinalIgnoreCase)));
-        }
-
-        /// <summary>
-        /// Subscribe a user to one or more security policies.
-        /// </summary>
-        public Task<bool> SubscribeAsync(User user, string subscriptionName)
-        {
-            if (string.IsNullOrEmpty(subscriptionName))
-            {
-                throw new ArgumentException(nameof(subscriptionName));
-            }
-
-            var subscription = GetSubscription(user, subscriptionName);
-            if (subscription == null)
-            {
-                throw new NotSupportedException($"Subscription '{subscriptionName}' not found.");
-            }
-
-            return SubscribeAsync(user, subscription);
-        }
-
-        /// <summary>
-        /// Subscribe a user to one or more security policies.
-        /// </summary>
-        /// <returns>True if user was subscribed, false if not (i.e., was already subscribed).</returns>
-        public async Task<bool> SubscribeAsync(User user, IUserSecurityPolicySubscription subscription, bool commitChanges = true)
-        {
-            if (user == null)
-            {
-                throw new ArgumentNullException(nameof(user));
-            }
-            if (subscription == null)
-            {
-                throw new ArgumentNullException(nameof(subscription));
-            }
-
-            if (IsSubscribed(user, subscription))
-            {
-                Diagnostics.Information($"User is already subscribed to '{subscription.SubscriptionName}'.");
-
-                return false;
-            }
-            else
-            {
-                foreach (var policy in subscription.Policies)
-                {
-                    user.SecurityPolicies.Add(new UserSecurityPolicy(policy));
-                }
-
-                await subscription.OnSubscribeAsync(new UserSecurityPolicySubscriptionContext(this, user));
-
-                await Auditing.SaveAuditRecordAsync(
-                    new UserAuditRecord(user, AuditedUserAction.SubscribeToPolicies, subscription.Policies));
-
-                if (commitChanges)
-                {
-                    await EntitiesContext.SaveChangesAsync();
-                }
-
-                Diagnostics.Information($"User is now subscribed to '{subscription.SubscriptionName}'.");
-
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Unsubscribe a user from one or more security policies.
-        /// </summary>
-        public Task UnsubscribeAsync(User user, string subscriptionName, bool commitChanges = true)
-        {
-            if (string.IsNullOrEmpty(subscriptionName))
-            {
-                throw new ArgumentException(nameof(subscriptionName));
-            }
-
-            var subscription = GetSubscription(user, subscriptionName);
-            if (subscription == null)
-            {
-                throw new NotSupportedException($"Subscription '{subscriptionName}' not found.");
-            }
-
-            return UnsubscribeAsync(user, subscription, commitChanges);
-        }
-
-        /// <summary>
-        /// Unsubscribe a user from one or more security policies.
-        /// </summary>
-        public async Task UnsubscribeAsync(User user, IUserSecurityPolicySubscription subscription, bool commitChanges = true)
-        {
-            if (user == null)
-            {
-                throw new ArgumentNullException(nameof(user));
-            }
-            if (subscription == null)
-            {
-                throw new ArgumentNullException(nameof(subscription));
-            }
-
-            var matches = FindPolicies(user, subscription).ToList();
-            if (matches.Any())
-            {
-                foreach (var policy in matches)
-                {
-                    user.SecurityPolicies.Remove(policy);
-
-                    EntitiesContext.UserSecurityPolicies.Remove(policy);
-                }
-
-                await subscription.OnUnsubscribeAsync(new UserSecurityPolicySubscriptionContext(this, user));
-
-                await Auditing.SaveAuditRecordAsync(
-                    new UserAuditRecord(user, AuditedUserAction.UnsubscribeFromPolicies, subscription.Policies));
-
-                if (commitChanges)
-                {
-                    await EntitiesContext.SaveChangesAsync();
-                }
-
-                Diagnostics.Information($"User is now unsubscribed from '{subscription.SubscriptionName}'.");
-            }
-            else
-            {
-                Diagnostics.Information($"User is already unsubscribed from '{subscription.SubscriptionName}'.");
-            }
-        }
-
-        /// <summary>
-        /// Find user security policies which belong to a subscription.
-        /// </summary>
-        private static IEnumerable<UserSecurityPolicy> FindPolicies(User user, IUserSecurityPolicySubscription subscription)
-        {
-            return user.SecurityPolicies.Where(s => s.Subscription.Equals(subscription.SubscriptionName, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>

@@ -171,6 +171,8 @@ namespace NuGetGallery.AccountDeleter
 
                 services.AddScoped<ITelemetryService, TelemetryService>();
                 services.AddScoped<ISecurityPolicyService, SecurityPolicyService>();
+                services.AddScoped<ISecurityPolicySubscriptionService>(
+                    serviceProvider => serviceProvider.GetRequiredService<ISecurityPolicyService>());
                 services.AddScoped<IAppConfiguration, GalleryConfiguration>();
                 services.AddScoped<IPackageOwnershipManagementService, PackageOwnershipManagementService>();
                 services.AddScoped<IPackageOwnerRequestService, PackageOwnerRequestService>();
