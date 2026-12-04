@@ -92,7 +92,8 @@ namespace NuGetGallery
             Mock<IIconUrlProvider> iconUrlProvider = null,
             Mock<IMarkdownService> markdownService = null,
             Mock<IPackageFrameworkCompatibilityFactory> compatibilityFactory = null,
-            Mock<ISponsorshipUrlService> sponsorshipUrlService = null)
+            Mock<ISponsorshipUrlService> sponsorshipUrlService = null,
+            Mock<IStatisticsService> statisticsService = null)
         {
             packageService = packageService ?? new Mock<IPackageService>();
             PackageDependents packageDependents = new PackageDependents();
@@ -280,6 +281,14 @@ namespace NuGetGallery
 
             iconUrlProvider = iconUrlProvider ?? new Mock<IIconUrlProvider>();
 
+            if (statisticsService == null)
+            {
+                statisticsService = new Mock<IStatisticsService>();
+                statisticsService
+                    .Setup(x => x.GetPackageDownloadsByVersion(It.IsAny<string>()))
+                    .ReturnsAsync((StatisticsPackagesReport)null);
+            }
+
             abTestService = abTestService ?? new Mock<IABTestService>();
 
             var diagnosticsService = new Mock<IDiagnosticsService>();
@@ -323,7 +332,8 @@ namespace NuGetGallery
                 markdownService.Object,
                 compatibilityFactory.Object,
                 sponsorshipUrlService.Object,
-                reflowPackageService.Object);
+                reflowPackageService.Object,
+                statisticsService.Object);
 
             controller.CallBase = true;
             controller.Object.SetOwinContextOverride(Fakes.CreateOwinContext());
@@ -1088,6 +1098,96 @@ namespace NuGetGallery
                 Assert.Equal("Foo", model.Id);
                 Assert.Equal("1.1.1", model.Version);
                 Assert.Null(model.ReadMeHtml);
+            }
+
+            [Fact]
+            public async Task DividesTrailingWindowDownloadsByFullWindowRegardlessOfPackageAge()
+            {
+                // Arrange
+                var packageService = new Mock<IPackageService>();
+                var statisticsService = new Mock<IStatisticsService>();
+                var controller = CreateController(
+                    GetConfigurationService(),
+                    packageService: packageService,
+                    statisticsService: statisticsService);
+                controller.SetCurrentUser(TestUtility.FakeUser);
+
+                var package = new Package()
+                {
+                    PackageRegistration = new PackageRegistration() { Id = "Foo", Owners = new List<User>() },
+                    Version = "1.0.0",
+                    NormalizedVersion = "1.0.0",
+                    PackageStatusKey = PackageStatus.Available,
+                    Created = DateTime.UtcNow.AddDays(-10),
+                };
+
+                var packages = new[] { package };
+                packageService
+                    .Setup(p => p.FindPackagesById("Foo", true, true, true))
+                    .Returns(packages);
+                packageService
+                    .Setup(p => p.FilterLatestPackage(packages, SemVerLevelKey.SemVer2, true))
+                    .Returns(package);
+
+                // 8,400 downloads over the 42-day window => 200 per day, even though the package is only 10 days old.
+                var report = new StatisticsPackagesReport
+                {
+                    Facts = new List<StatisticsFact>
+                    {
+                        new StatisticsFact(new Dictionary<string, string>(), 8000),
+                        new StatisticsFact(new Dictionary<string, string>(), 400),
+                    },
+                };
+                statisticsService
+                    .Setup(s => s.GetPackageDownloadsByVersion("Foo"))
+                    .ReturnsAsync(report);
+
+                // Act
+                var result = await controller.DisplayPackage("Foo", null);
+
+                // Assert
+                var model = ResultAssert.IsView<DisplayPackageViewModel>(result);
+                Assert.Equal(200L, model.DownloadsPerDay);
+            }
+
+            [Fact]
+            public async Task WhenNoRecentStatisticsReportShowsZeroPerDay()
+            {
+                // Arrange
+                var packageService = new Mock<IPackageService>();
+                var statisticsService = new Mock<IStatisticsService>();
+                var controller = CreateController(
+                    GetConfigurationService(),
+                    packageService: packageService,
+                    statisticsService: statisticsService);
+                controller.SetCurrentUser(TestUtility.FakeUser);
+
+                var package = new Package()
+                {
+                    PackageRegistration = new PackageRegistration() { Id = "Foo", Owners = new List<User>() },
+                    Version = "1.0.0",
+                    NormalizedVersion = "1.0.0",
+                    PackageStatusKey = PackageStatus.Available,
+                    Created = DateTime.UtcNow.AddYears(-5),
+                };
+
+                var packages = new[] { package };
+                packageService
+                    .Setup(p => p.FindPackagesById("Foo", true, true, true))
+                    .Returns(packages);
+                packageService
+                    .Setup(p => p.FilterLatestPackage(packages, SemVerLevelKey.SemVer2, true))
+                    .Returns(package);
+                statisticsService
+                    .Setup(s => s.GetPackageDownloadsByVersion("Foo"))
+                    .ReturnsAsync((StatisticsPackagesReport)null);
+
+                // Act
+                var result = await controller.DisplayPackage("Foo", null);
+
+                // Assert
+                var model = ResultAssert.IsView<DisplayPackageViewModel>(result);
+                Assert.Equal(0L, model.DownloadsPerDay);
             }
 
             [Fact]
@@ -2079,7 +2179,7 @@ namespace NuGetGallery
                 packageService
                     .Verify(iup => iup.GetPackageDependents(It.IsAny<string>()), Times.Never());
                 Assert.False(model.IsPackageDependentsEnabled);
-                Assert.Empty(_cache);
+                Assert.Null(_cache.Get(cacheKey));
             }
 
             [Fact]
@@ -2131,7 +2231,7 @@ namespace NuGetGallery
                 packageService
                     .Verify(iup => iup.GetPackageDependents(It.IsAny<string>()), Times.Never());
                 Assert.False(model.IsPackageDependentsEnabled);
-                Assert.Empty(_cache);
+                Assert.Null(_cache.Get(cacheKey));
             }
 
             [Fact]
