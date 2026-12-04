@@ -42,6 +42,7 @@ namespace NuGetGallery
         private readonly IFederatedCredentialService _federatedCredentialService;
         private readonly IPackageStagingManagementService _packageStagingManagementService;
         private readonly ISymbolPackageStagingManagementService _symbolPackageStagingManagementService;
+        private readonly IAzureDevOpsOrganizationResolver _azureDevOpsOrganizationResolver;
 
         public UsersController(
             IUserService userService,
@@ -66,7 +67,8 @@ namespace NuGetGallery
             IFederatedCredentialService federatedCredentialService,
             IFederatedCredentialRepository federatedCredentialRepository,
             IPackageStagingManagementService packageStagingManagementService,
-            ISymbolPackageStagingManagementService symbolPackageStagingManagementService)
+            ISymbolPackageStagingManagementService symbolPackageStagingManagementService,
+            IAzureDevOpsOrganizationResolver azureDevOpsOrganizationResolver)
             : base(
                   authService,
                   packageService,
@@ -92,6 +94,7 @@ namespace NuGetGallery
             _federatedCredentialService = federatedCredentialService ?? throw new ArgumentNullException(nameof(federatedCredentialService));
             _packageStagingManagementService = packageStagingManagementService ?? throw new ArgumentNullException(nameof(packageStagingManagementService));
             _symbolPackageStagingManagementService = symbolPackageStagingManagementService ?? throw new ArgumentNullException(nameof(symbolPackageStagingManagementService));
+            _azureDevOpsOrganizationResolver = azureDevOpsOrganizationResolver ?? throw new ArgumentNullException(nameof(azureDevOpsOrganizationResolver));
 
             _listPackageItemRequiredSignerViewModelFactory = new ListPackageItemRequiredSignerViewModelFactory(
                 securityPolicyService, iconUrlProvider, packageVulnerabilitiesService, frameworkCompatibilityFactory, featureFlagService);
@@ -1362,6 +1365,55 @@ namespace NuGetGallery
                 default:
                     throw new NotImplementedException($"The policy creation result type '{result.Type}' is not supported.");
             }
+        }
+
+        [UIAuthorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<JsonResult> LookupAzureDevOpsOrganizationId(string organizationName)
+        {
+            User currentUser = GetCurrentUser();
+            if (currentUser == null)
+            {
+                Response.StatusCode = (int)HttpStatusCode.BadRequest;
+                return Json(Strings.DefaultUserSafeExceptionMessage);
+            }
+
+            var canUseAzureDevOps = _featureFlagService.CanUseAzureDevOpsCredentials(currentUser)
+                || currentUser.Organizations.Any(m => _featureFlagService.CanUseAzureDevOpsCredentials(m.Organization));
+            if (!canUseAzureDevOps)
+            {
+                Response.StatusCode = (int)HttpStatusCode.Forbidden;
+                return Json(Strings.Unauthorized);
+            }
+
+            if (!AzureDevOpsOrganizationResolver.IsValidOrganizationName(organizationName))
+            {
+                Response.StatusCode = (int)HttpStatusCode.BadRequest;
+                return Json("Enter a valid Azure DevOps organization name, e.g. 'contoso'.");
+            }
+
+            organizationName = organizationName.Trim();
+
+            Guid? organizationId;
+            try
+            {
+                organizationId = await _azureDevOpsOrganizationResolver.GetOrganizationIdAsync(organizationName);
+            }
+            catch (Exception ex)
+            {
+                ex.Log();
+                Response.StatusCode = (int)HttpStatusCode.BadGateway;
+                return Json("Azure DevOps could not be reached. Please try again or enter the organization ID manually.");
+            }
+
+            if (organizationId == null)
+            {
+                Response.StatusCode = (int)HttpStatusCode.NotFound;
+                return Json($"No Azure DevOps organization named '{organizationName}' was found.");
+            }
+
+            return Json(new { OrganizationId = organizationId.Value.ToString("D") });
         }
 
         private FederatedCredentialType ResolveCredentialType(string publisherType)

@@ -424,9 +424,39 @@
             const azureDevOps = self.azureDevOps;
 
             azureDevOps.LookupOrganizationId = function () {
-                // TODO: resolve the organization name to its GUID via a server-side endpoint, then:
-                //   azureDevOps.PendingOrganizationId(resolvedGuid);
-                azureDevOps.LookupOrganizationIdMessage('Organization lookup is not available yet.');
+                const organizationName = azureDevOps.LookupOrganizationName();
+                if (!organizationName) {
+                    return;
+                }
+
+                const data = { organizationName: organizationName };
+                window.nuget.addAjaxAntiForgeryToken(data);
+
+                azureDevOps.LookupOrganizationIdPending(true);
+                azureDevOps.LookupOrganizationIdMessage('Looking up organization ID...');
+
+                $.ajax({
+                    url: initialData.LookupAzureDevOpsOrganizationIdUrl,
+                    type: 'POST',
+                    dataType: 'json',
+                    data: data,
+                    success: function (result) {
+                        azureDevOps.PendingOrganizationId(result.OrganizationId);
+                        azureDevOps.LookupOrganizationIdMessage('Found organization \'' + organizationName + '\'. The ID has been filled in above.');
+
+                        // Re-validate the filled-in field so any previous error is cleared.
+                        $("#" + azureDevOps.OrganizationIdUid()).valid();
+                    },
+                    error: function (jqXHR) {
+                        const message = jqXHR.responseJSON && typeof jqXHR.responseJSON === 'string'
+                            ? jqXHR.responseJSON
+                            : 'Could not look up the organization ID. Please try again.';
+                        azureDevOps.LookupOrganizationIdMessage(message);
+                    },
+                    complete: function () {
+                        azureDevOps.LookupOrganizationIdPending(false);
+                    }
+                });
             };
 
             azureDevOps.LookupPipelineId = function () {
