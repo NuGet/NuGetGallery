@@ -6,6 +6,8 @@ using System.Data.Entity.Infrastructure;
 using System.Data.Entity.SqlServer;
 #if NETFRAMEWORK
 using System.Runtime.Remoting.Messaging;
+#else
+using System.Threading;
 #endif
 
 namespace NuGetGallery
@@ -13,7 +15,6 @@ namespace NuGetGallery
     public class EntitiesConfiguration
         : DbConfiguration
     {
-#if NETFRAMEWORK
         public EntitiesConfiguration()
         {
             // Configure Connection Resiliency / Retry Logic
@@ -22,6 +23,7 @@ namespace NuGetGallery
                 ? (IDbExecutionStrategy)new DefaultExecutionStrategy() : new SqlAzureExecutionStrategy());
         }
 
+#if NETFRAMEWORK
         public static bool SuspendExecutionStrategy
         {
             get
@@ -34,11 +36,12 @@ namespace NuGetGallery
             }
         }
 #else
-        public EntitiesConfiguration()
+        private static readonly AsyncLocal<bool> _suspendExecutionStrategy = new AsyncLocal<bool>();
+
+        public static bool SuspendExecutionStrategy
         {
-            // Configure Connection Resiliency / Retry Logic
-            // See https://msdn.microsoft.com/en-us/data/dn456835.aspx and msdn.microsoft.com/en-us/data/dn307226
-            SetExecutionStrategy("System.Data.SqlClient", () => new SqlAzureExecutionStrategy());
+            get => _suspendExecutionStrategy.Value;
+            set => _suspendExecutionStrategy.Value = value;
         }
 #endif
     }

@@ -1,13 +1,13 @@
 ﻿// Copyright (c) .NET Foundation. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
-using NuGet.Services.Entities;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using NuGet.Services.Entities;
 
 namespace NuGetGallery
 {
-    public interface IPackageUpdateService
+    public interface IPackageUpdateService : IPackageBatchUpdateService
     {
         /// <summary>
         /// Marks <paramref name="package"/> as unlisted.
@@ -35,11 +35,5 @@ namespace NuGetGallery
         /// <param name="commitChanges">Whether or not changes should be committed.</param>
         /// <param name="updateIndex">If true, <see cref="IIndexingService.UpdatePackage(Package)"/> will be called.</param>
         Task MarkPackageListedAsync(Package package, bool commitChanges = true, bool updateIndex = true);
-
-        /// <summary>
-        /// Marks the packages in <paramref name="packages"/> as updated.
-        /// </summary>
-        /// <param name="updateIndex">If true, <see cref="IIndexingService.UpdatePackage(Package)"/> will be called.</param>
-        Task UpdatePackagesAsync(IReadOnlyList<Package> packages, bool updateIndex = true);
     }
 }

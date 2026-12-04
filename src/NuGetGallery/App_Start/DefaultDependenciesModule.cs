@@ -554,6 +554,7 @@ namespace NuGetGallery
 
             builder.RegisterType<PackageUpdateService>()
                 .As<IPackageUpdateService>()
+                .As<IPackageBatchUpdateService>()
                 .InstancePerLifetimeScope();
 
             builder.RegisterType<GalleryCloudBlobContainerInformationProvider>()

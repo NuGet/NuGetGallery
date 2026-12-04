@@ -10,13 +10,11 @@ using NuGetGallery.Auditing;
 
 namespace NuGetGallery
 {
-    public class PackageUpdateService : IPackageUpdateService
+    public class PackageUpdateService : PackageBatchUpdateService, IPackageUpdateService
     {
         private readonly IPackageService _packageService;
-        private readonly IEntitiesContext _entitiesContext;
         private readonly ITelemetryService _telemetryService;
         private readonly IAuditingService _auditingService;
-        private readonly IIndexingService _indexingService;
 
         public PackageUpdateService(
             IPackageService packageService,
@@ -24,12 +22,11 @@ namespace NuGetGallery
             ITelemetryService telemetryService,
             IAuditingService auditingService,
             IIndexingService indexingService)
+            : base(entitiesContext, indexingService)
         {
             _packageService = packageService ?? throw new ArgumentNullException(nameof(packageService));
-            _entitiesContext = entitiesContext ?? throw new ArgumentNullException(nameof(entitiesContext));
             _telemetryService = telemetryService ?? throw new ArgumentNullException(nameof(telemetryService));
             _auditingService = auditingService ?? throw new ArgumentNullException(nameof(auditingService));
-            _indexingService = indexingService ?? throw new ArgumentNullException(nameof(indexingService));
         }
 
         public async Task UpdateListedInBulkAsync(IReadOnlyList<Package> packages, bool listed, string reason = null, string callerIdentity = null)
@@ -168,58 +165,5 @@ namespace NuGetGallery
             }
         }
 
-        public async Task UpdatePackagesAsync(IReadOnlyList<Package> packages, bool updateIndex = true)
-        {
-            if (packages == null || !packages.Any())
-            {
-                throw new ArgumentException(nameof(packages));
-            }
-
-            await UpdatePackagesInBulkAsync(packages.Select(p => p.Key).ToList());
-
-            if (updateIndex)
-            {
-                // The indexing service will find the latest version of a package to index--it doesn't matter what package we pass in.
-                // We do, however, need to pass in a single package for each registration to ensure that each package is indexed.
-                foreach (var package in packages.GroupBy(p => p.PackageRegistration).Select(g => g.First()))
-                {
-                    _indexingService.UpdatePackage(package);
-                }
-            }
-        }
-
-        private const string UpdateBulkPackagesQueryFormat = @"
-UPDATE [dbo].Packages
-SET LastEdited = GETUTCDATE(), LastUpdated = GETUTCDATE()
-WHERE [Key] IN ({0})";
-
-        /// <remarks>
-        /// Normally we would use a large parameterized SQL query for this.
-        /// Unfortunately, however, there is a maximum number of parameters for a SQL query (around 2,000-3,000).
-        /// By writing a query containing the package keys directly we can remove this restriction.
-        /// Furthermore, package keys are not user data, so there is no risk to writing a query in this way.
-        /// </remarks>
-        private async Task UpdatePackagesInBulkAsync(IReadOnlyList<int> packageKeys)
-        {
-            var query = string.Format(
-                UpdateBulkPackagesQueryFormat,
-                string.Join(
-                    ", ", 
-                    packageKeys
-                        .OrderBy(k => k)));
-
-            var result = await _entitiesContext
-                .GetDatabase()
-                .ExecuteSqlCommandAsync(query);
-
-            // The query updates each row twice--once for the initial commit and a second time due to the trigger on LastEdited.
-            var expectedResult = packageKeys.Count() * 2;
-            if (result != expectedResult)
-            {
-                throw new InvalidOperationException(
-                    "Updated an unexpected number of packages when performing a bulk update! " +
-                    $"Updated {result} packages instead of {expectedResult}.");
-            }
-        }
     }
 }

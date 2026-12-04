@@ -33,6 +33,11 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <Compile Include="PackageManagement\IIndexingService.cs" />
+    <Compile Include="PackageManagement\IPackageBatchUpdateService.cs" />
+    <Compile Include="PackageManagement\IPackageVulnerabilitiesManagementService.cs" />
+    <Compile Include="PackageManagement\PackageBatchUpdateService.cs" />
+    <Compile Include="PackageManagement\PackageVulnerabilitiesManagementService.cs" />
     <Compile Include="Security\ISecurityPolicySubscriptionService.cs" />
     <Compile Include="Security\IUserSecurityPolicySubscription.cs" />
     <Compile Include="Security\SecurityPolicySubscriptionService.cs" />

@@ -121,7 +121,6 @@ Invoke-BuildStep 'Creating job packages from gallery solution' { `
             "src\DatabaseMigrationTools\DatabaseMigration.SupportRequest.nuspec",
             "src\DatabaseMigrationTools\DatabaseMigration.Validation.nuspec",
             "src\DatabaseMigrationTools\DatabaseMigration.CatalogValidation.nuspec",
-            "src\GitHubVulnerabilities2Db\GitHubVulnerabilities2Db.nuspec",
             "src\GalleryTools\Gallery.GalleryTools.nuspec",
             "src\VerifyGitHubVulnerabilities\VerifyGitHubVulnerabilities.nuspec"
         $GalleryNuspecProjects | ForEach-Object {
@@ -153,6 +152,7 @@ Invoke-BuildStep 'Creating job packages from jobs solution' {
             "src\NuGet.Jobs.Catalog2Registration\NuGet.Jobs.Catalog2Registration.nuspec",
             "src\NuGet.Jobs.Db2AzureSearch\NuGet.Jobs.Db2AzureSearch.nuspec",
             "src\NuGet.Jobs.GitHubIndexer\NuGet.Jobs.GitHubIndexer.nuspec",
+            "src\GitHubVulnerabilities2Db\GitHubVulnerabilities2Db.nuspec",
             "src\GitHubVulnerabilities2v3\GitHubVulnerabilities2v3.nuspec",
             "src\NuGet.Services.Revalidate\NuGet.Services.Revalidate.nuspec",
             "src\NuGet.Services.Staging.Promotion\NuGet.Services.Staging.Promotion.nuspec",

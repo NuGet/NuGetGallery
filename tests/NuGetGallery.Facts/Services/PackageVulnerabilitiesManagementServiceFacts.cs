@@ -468,7 +468,7 @@ namespace NuGetGallery.Services
                 _transactionMock = new Mock<IDbContextTransaction>();
                 _databaseMock = new Mock<IDatabase>();
                 Context = GetFakeContext();
-                UpdateServiceMock = GetMock<IPackageUpdateService>();
+                UpdateServiceMock = GetMock<IPackageBatchUpdateService>();
                 Service = GetService<PackageVulnerabilitiesManagementService>();
 
                 _transactionMock
@@ -494,7 +494,7 @@ namespace NuGetGallery.Services
             private Mock<IDbContextTransaction> _transactionMock { get; }
             private Mock<IDatabase> _databaseMock { get; }
             protected FakeEntitiesContext Context { get; }
-            protected Mock<IPackageUpdateService> UpdateServiceMock { get; }
+            protected Mock<IPackageBatchUpdateService> UpdateServiceMock { get; }
             protected PackageVulnerabilitiesManagementService Service { get; }
 
             protected void VerifyTransaction()

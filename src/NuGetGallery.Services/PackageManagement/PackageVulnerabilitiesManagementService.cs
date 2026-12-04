@@ -15,12 +15,12 @@ namespace NuGetGallery
     public class PackageVulnerabilitiesManagementService : IPackageVulnerabilitiesManagementService
     {
         private readonly IEntitiesContext _entitiesContext;
-        private readonly IPackageUpdateService _packageUpdateService;
+        private readonly IPackageBatchUpdateService _packageUpdateService;
         private readonly ILogger<PackageVulnerabilitiesManagementService> _logger;
 
         public PackageVulnerabilitiesManagementService(
             IEntitiesContext entitiesContext,
-            IPackageUpdateService packageUpdateService,
+            IPackageBatchUpdateService packageUpdateService,
             ILogger<PackageVulnerabilitiesManagementService> logger)
         {
             _entitiesContext = entitiesContext ?? throw new ArgumentNullException(nameof(entitiesContext));

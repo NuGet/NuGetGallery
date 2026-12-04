@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Autofac;
 using Azure.Identity;
 using GitHubVulnerabilities2Db.Configuration;
-using GitHubVulnerabilities2Db.Fakes;
 using GitHubVulnerabilities2Db.Gallery;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,9 +24,6 @@ using NuGet.Services.GitHub.Ingest;
 using NuGet.Services.KeyVault;
 using NuGet.Services.Storage;
 using NuGetGallery;
-using NuGetGallery.Auditing;
-using NuGetGallery.Configuration;
-using NuGetGallery.Security;
 using Constants = NuGet.Services.Configuration.Constants;
 
 namespace GitHubVulnerabilities2Db
@@ -94,52 +90,16 @@ namespace GitHubVulnerabilities2Db
                     var connection = CreateSqlConnection<GalleryDbConfiguration>();
                     return new EntitiesContext(connection, false);
                 })
-                .As<IEntitiesContext>();
-
-            containerBuilder
-                .RegisterGeneric(typeof(EntityRepository<>))
-                .As(typeof(IEntityRepository<>));
-
-            containerBuilder
-                .RegisterType<ThrowingAuditingService>()
-                .As<IAuditingService>();
-
-            containerBuilder
-                .RegisterType<ThrowingTelemetryService>()
-                .As<ITelemetryService>();
-
-            containerBuilder
-                .RegisterType<ThrowingSecurityPolicyService>()
-                .As<ISecurityPolicySubscriptionService>();
-
-            containerBuilder
-                .RegisterType<FakeFeatureFlagService>()
-                .As<IFeatureFlagService>();
-
-            containerBuilder
-                .RegisterType<PackageService>()
-                .As<IPackageService>();
+                .As<IEntitiesContext>()
+                .InstancePerLifetimeScope();
 
             containerBuilder
                 .RegisterType<ThrowingIndexingService>()
                 .As<IIndexingService>();
 
             containerBuilder
-                .RegisterType<PackageUpdateService>()
-                .As<IPackageUpdateService>();
-
-            containerBuilder.RegisterType<AppConfiguration>()
-                .As<IAppConfiguration>()
-                .SingleInstance();
-
-            var contentService = new FakeContentService();
-            containerBuilder.RegisterInstance(contentService)
-                .As<IContentService>()
-                .SingleInstance();
-
-            containerBuilder.RegisterType<ContentObjectService>()
-                .As<IContentObjectService>()
-                .SingleInstance();
+                .RegisterType<PackageBatchUpdateService>()
+                .As<IPackageBatchUpdateService>();
         }
 
         protected void ConfigureQueryServices(ContainerBuilder containerBuilder, IConfigurationRoot configurationRoot)

@@ -43,7 +43,7 @@ namespace GitHubVulnerabilities2Db.Gallery
         }
 
         /// <remarks>
-        /// We expect this to be called by <see cref="PackageUpdateService"/>.
+        /// We expect this to be called by <see cref="PackageBatchUpdateService"/>.
         /// </remarks>
         public void UpdatePackage(Package package)
         {
