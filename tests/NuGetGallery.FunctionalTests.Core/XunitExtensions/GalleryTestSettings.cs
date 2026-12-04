@@ -63,7 +63,7 @@ namespace NuGetGallery.FunctionalTests
 
             if (configuration.Account == null || configuration.AdminOrganization == null || configuration.CollaboratorOrganization == null)
             {
-                throw new InvalidOperationException("Functional trusted publishing requires account and both organization configurations.");
+                throw new InvalidOperationException("Functional trusted publishing requires the Account, AdminOrganization, and CollaboratorOrganization configuration sections.");
             }
 
             var roles = new[]
