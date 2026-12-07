@@ -21,12 +21,14 @@ namespace NuGetGallery.FunctionalTests
 
         public const string ConfigurationFilePathVariableName = "ConfigurationFilePath";
 
+        internal static bool IsCloudTestWorker => Environment.GetEnvironmentVariable("CloudTestWorkerCustomVstestExe") != null;
+
         public static string ConfigurationFilePath
         {
             get
             {
                 var discoverySettings = AppContext.GetData("NuGetGallery.FunctionalTests.AspireDiscoverySettings") as string;
-                if (!string.IsNullOrEmpty(discoverySettings) && Environment.GetEnvironmentVariable("CloudTestWorkerCustomVstestExe") == null)
+                if (!string.IsNullOrEmpty(discoverySettings) && !IsCloudTestWorker)
                 {
                     return GetEnvironmentVariable(ConfigurationFilePathVariableName, required: false)
                         ?? Path.Combine(AppContext.BaseDirectory, discoverySettings);
