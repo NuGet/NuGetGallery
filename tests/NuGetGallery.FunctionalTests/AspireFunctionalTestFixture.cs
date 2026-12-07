@@ -15,7 +15,7 @@ namespace NuGetGallery.FunctionalTests
 {
     public sealed class AspireFunctionalTestFixture : IAsyncLifetime
     {
-        internal const string CloudTestWorkerEnvironmentVariable = "CloudTestWorkerCustomVstestExe";
+        internal const string DashboardEnvironmentVariable = "NUGET_PLAYWRIGHT_ASPIRE_DASHBOARD";
         internal const string HarnessEnvironmentVariable = "NUGET_PLAYWRIGHT_ASPIRE_HARNESS";
         private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(10);
         private readonly string _settingsPath = Path.Combine(
@@ -33,7 +33,7 @@ namespace NuGetGallery.FunctionalTests
         public async Task InitializeAsync()
         {
             // Cloud test workers provide their own Gallery host and test configuration.
-            if (Environment.GetEnvironmentVariable(CloudTestWorkerEnvironmentVariable) != null)
+            if (EnvironmentSettings.IsCloudTestWorker)
             {
                 _cloudTestWorker = true;
                 _ = new GalleryTestFixture();
