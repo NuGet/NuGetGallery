@@ -40,8 +40,6 @@ namespace NuGetGallery
         // Azure DevOps policies have no trust-on-first-use activation period.
         public bool IsPermanentlyEnabled => true;
 
-        public int EnabledDaysLeft => 1;
-
         public static AzureDevOpsPolicyDetailsViewModel FromViewJson(string json)
         {
             var properties = JObject.Parse(json);
