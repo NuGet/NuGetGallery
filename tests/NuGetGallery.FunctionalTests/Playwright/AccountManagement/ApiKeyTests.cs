@@ -28,7 +28,7 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
             var galleryUri = new Uri(UrlHelper.BaseUrl);
 
             await SignInAsync();
-            await Page.GotoAsync(new Uri(galleryUri, "account/apikeys").AbsoluteUri);
+            await Page.GotoAsync(new Uri(galleryUri, "account/apikeys?forceApiKeys=true").AbsoluteUri);
 
             var antiForgeryToken = await Page.Locator("#AntiForgeryForm input[name='__RequestVerificationToken']").InputValueAsync();
             var generateUrl = new Uri(galleryUri, await Page.EvaluateAsync<string>("initialData.GenerateUrl"));
