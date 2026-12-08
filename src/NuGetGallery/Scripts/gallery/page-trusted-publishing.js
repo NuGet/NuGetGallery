@@ -456,10 +456,13 @@
         };
 
         const GuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+        const PipelineIdRegex = /^[1-9][0-9]{0,9}$/;
 
         _azureDevOpsDetails.Valid = function (self) {
             const organizationId = self.azureDevOps.PendingOrganizationId();
-            return organizationId && GuidRegex.test(organizationId) && self.azureDevOps.PendingPipelineId();
+            const pipelineId = self.azureDevOps.PendingPipelineId();
+            return organizationId && GuidRegex.test(organizationId) &&
+                   pipelineId && PipelineIdRegex.test(pipelineId);
         };
 
         _azureDevOpsDetails.CreatePendingCriteria = function (self) {

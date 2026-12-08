@@ -550,7 +550,9 @@
                                           name: azureDevOps.PipelineIdUid(),
                                           'aria-labelledby': azureDevOps.PipelineIdUid() + '-label',
                                           'aria-describedby': azureDevOps.PipelineIdUid() + '-validation-message' },
-                                          trimmedValue: azureDevOps.PendingPipelineId" data-val-required="Pipeline ID is required." data-val="true" />
+                                          trimmedValue: azureDevOps.PendingPipelineId" data-val-required="Pipeline ID is required."
+                                                                                    data-val-regex="Pipeline ID must be a positive whole number, e.g. 42."
+                                                                                    data-val-regex-pattern="^[1-9][0-9]{0,9}$" data-val="true" />
                 <span class="field-validation-valid help-block" role="alert" aria-live="assertive" data-valmsg-replace="true" data-bind="attr: { 'data-valmsg-for': azureDevOps.PipelineIdUid(), id: azureDevOps.PipelineIdUid() + '-validation-message' }"></span>
 
                 <!-- Lookup: organization + project + pipeline name -> pipeline ID -->

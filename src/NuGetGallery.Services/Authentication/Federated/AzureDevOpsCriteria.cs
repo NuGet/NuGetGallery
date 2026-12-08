@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
 using System;
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace NuGetGallery.Services.Authentication
@@ -30,7 +31,8 @@ namespace NuGetGallery.Services.Authentication
             error = "";
 
             var isValidOrganizationId = Guid.TryParse(OrganizationId, out _);
-            var isValidPipelineId = int.TryParse(PipelineId, out _);
+            var isValidPipelineId = int.TryParse(PipelineId, NumberStyles.None, CultureInfo.InvariantCulture, out var pipelineId)
+                && pipelineId > 0;
             if (!isValidOrganizationId && !isValidPipelineId)
             {
                 error = "The organization ID and pipeline ID are invalid.";
