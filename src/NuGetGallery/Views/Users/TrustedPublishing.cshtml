@@ -234,13 +234,17 @@
                         <b>Ref:</b> <span data-bind="text: gitLab.Ref()" />
                     </li>
                     <li data-bind="if: gitLab.Environment()">
-                             <b>Environment:</b> <span data-bind="text: gitLab.Environment()" />
-                        </li>
-                        <!-- /ko -->
-                        <!-- ko if: PublisherName() === 'AzureDevOps' -->
-                        <li><b>Organization ID:</b> <span data-bind="text: azureDevOps.OrganizationId()" /></li>
-                        <li><b>Pipeline ID:</b> <span data-bind="text: azureDevOps.PipelineId()" /></li>
-                        <!-- /ko -->
+                        <b>Environment:</b> <span data-bind="text: gitLab.Environment()" />
+                    </li>
+                    <!-- /ko -->
+                    <!-- ko if: PublisherName() === 'AzureDevOps' -->
+                    <li>
+                        <b>Organization ID:</b> <span data-bind="text: azureDevOps.OrganizationId()" />
+                    </li>
+                    <li>
+                        <b>Pipeline ID:</b> <span data-bind="text: azureDevOps.PipelineId()" />
+                    </li>
+                    <!-- /ko -->
                 </ul>
 
                 <ul class="package-list" role="presentation">
