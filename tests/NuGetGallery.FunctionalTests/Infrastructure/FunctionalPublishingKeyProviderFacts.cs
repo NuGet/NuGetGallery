@@ -99,6 +99,52 @@ namespace NuGetGallery.FunctionalTests
             }, context.ClientIds);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task ReadOnlyModeDoesNotAcquirePublishingCredentials(bool hasTrustedPublishing)
+        {
+            var context = new TestContext();
+            var settings = CreateSettings(context);
+            if (!hasTrustedPublishing)
+            {
+                settings.Configuration.TrustedPublishing = null;
+            }
+
+            await settings.InitializePublishingKeysAsync(readOnlyMode: true);
+            await settings.InitializePublishingKeysAsync(readOnlyMode: true);
+
+            Assert.All(GetPublishingKeys(settings), key => Assert.Null(key));
+            AssertOtherCredentialsUnchanged(settings);
+            Assert.Equal(0, context.CredentialCalls);
+            Assert.Equal(0, context.ExchangeCalls);
+        }
+
+        [Fact]
+        public async Task InitializesPublishingKeysForConfiguredMode()
+        {
+            var context = new TestContext();
+            var settings = CreateSettings(context);
+            var readOnlyMode = string.Equals(Environment.GetEnvironmentVariable("NuGetGalleryReadOnlyMode"), bool.TrueString, StringComparison.OrdinalIgnoreCase);
+
+            await settings.InitializePublishingKeysAsync(EnvironmentSettings.IsReadOnlyMode);
+
+            if (readOnlyMode)
+            {
+                Assert.All(GetPublishingKeys(settings), key => Assert.Null(key));
+                Assert.Equal(0, context.CredentialCalls);
+                Assert.Equal(0, context.ExchangeCalls);
+            }
+            else
+            {
+                Assert.Equal(Enumerable.Range(1, 6).Select(index => $"role-key-{index}"), GetPublishingKeys(settings));
+                Assert.Equal(6, context.CredentialCalls);
+                Assert.Equal(6, context.ExchangeCalls);
+            }
+
+            AssertOtherCredentialsUnchanged(settings);
+        }
+
         [Fact]
         public async Task SharesPublishingKeysAcrossTestProcesses()
         {
