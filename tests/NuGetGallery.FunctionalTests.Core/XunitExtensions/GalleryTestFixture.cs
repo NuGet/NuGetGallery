@@ -15,7 +15,7 @@ namespace NuGetGallery.FunctionalTests
         {
             Task.Run(async () =>
             {
-                await GalleryTestSettings.GetOrCreate(GalleryConfiguration.Instance).InitializePublishingKeysAsync();
+                await GalleryTestSettings.GetOrCreate(GalleryConfiguration.Instance).InitializePublishingKeysAsync(EnvironmentSettings.IsReadOnlyMode);
                 await CheckIfBaseTestPackageExistsAsync();
                 await EnsureNuGetExeExistsAsync();
             }).Wait();
