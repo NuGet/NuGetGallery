@@ -268,6 +268,15 @@ namespace NuGetGallery {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The package manifest contains a version that&apos;s incompatible with legacy clients: &apos;{0}&apos;.
+        /// </summary>
+        public static string Manifest_VersionIncompatibleWithLegacyClients {
+            get {
+                return ResourceManager.GetString("Manifest_VersionIncompatibleWithLegacyClients", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The package manifest is missing the Id field.
         /// </summary>
         public static string Manifest_MissingId {
