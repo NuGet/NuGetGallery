@@ -237,6 +237,14 @@
                         <b>Environment:</b> <span data-bind="text: gitLab.Environment()" />
                     </li>
                     <!-- /ko -->
+                    <!-- ko if: PublisherName() === 'AzureDevOps' -->
+                    <li>
+                        <b>Organization ID:</b> <span data-bind="text: azureDevOps.OrganizationId()" />
+                    </li>
+                    <li>
+                        <b>Pipeline ID:</b> <span data-bind="text: azureDevOps.PipelineId()" />
+                    </li>
+                    <!-- /ko -->
                 </ul>
 
                 <ul class="package-list" role="presentation">
@@ -491,6 +499,90 @@
         </div>
         <!-- /ko -->
 
+        <!-- ===== Azure DevOps fields ===== -->
+        <!-- ko if: SelectedProvider() === 'AzureDevOps' -->
+        <!-- ko ifnot: Key -->
+        <h4><b>Azure DevOps</b></h4>
+        <br />
+        <!-- /ko -->
+        <div class="row">
+            <div class="col-sm-7 form-group azdo-section">
+                <label class="control-label required" data-bind="attr: { for: azureDevOps.OrganizationIdUid(), id: azureDevOps.OrganizationIdUid() + '-label' }">Organization ID</label>
+                <br />
+                <span>The Azure DevOps organization ID (GUID).</span>
+                <input type="text" class="form-control input-brand" data-bind="attr: { id: azureDevOps.OrganizationIdUid(),
+                                          name: azureDevOps.OrganizationIdUid(),
+                                          'aria-labelledby': azureDevOps.OrganizationIdUid() + '-label',
+                                          'aria-describedby': azureDevOps.OrganizationIdUid() + '-validation-message' },
+                                          trimmedValue: azureDevOps.PendingOrganizationId" data-val-required="Organization ID is required."
+                                                                 data-val-regex="Organization ID must be a GUID, e.g. 00000000-0000-0000-0000-000000000000."
+                                                                 data-val-regex-pattern="^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" data-val="true" />
+                <span class="field-validation-valid help-block" role="alert" aria-live="assertive" data-valmsg-replace="true" data-bind="attr: { 'data-valmsg-for': azureDevOps.OrganizationIdUid(), id: azureDevOps.OrganizationIdUid() + '-validation-message' }"></span>
+
+                <!-- Lookup: organization name -> organization ID -->
+                <div class="azdo-lookup">
+                    <label class="control-label" data-bind="attr: { for: azureDevOps.LookupOrganizationNameUid(), id: azureDevOps.LookupOrganizationNameUid() + '-label' }">Don't know the ID? Look it up by organization name</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control input-brand" placeholder="e.g. contoso"
+                               data-bind="attr: { id: azureDevOps.LookupOrganizationNameUid(),
+                                                  'aria-labelledby': azureDevOps.LookupOrganizationNameUid() + '-label',
+                                                  'aria-describedby': azureDevOps.LookupOrganizationNameUid() + '-message' },
+                                          trimmedValue: azureDevOps.LookupOrganizationName" />
+                        <span class="input-group-btn">
+                            <button type="button" class="btn btn-brand-secondary" aria-label="Look up organization ID and fill it in" title="Look up organization ID"
+                                    data-bind="click: azureDevOps.LookupOrganizationId,
+                                               enable: azureDevOps.LookupOrganizationName() && !azureDevOps.LookupOrganizationIdPending()">
+                                <i class="ms-Icon ms-Icon--Up" aria-hidden="true"></i>
+                            </button>
+                        </span>
+                    </div>
+                    <span class="help-block" role="status" aria-live="polite"
+                          data-bind="text: azureDevOps.LookupOrganizationIdMessage, attr: { id: azureDevOps.LookupOrganizationNameUid() + '-message' }"></span>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-sm-7 form-group">
+                <label class="control-label required" data-bind="attr: { for: azureDevOps.PipelineIdUid(), id: azureDevOps.PipelineIdUid() + '-label' }">Pipeline ID</label>
+                <br />
+                <span>The numeric pipeline (definition) ID.</span>
+                <input type="text" class="form-control input-brand" data-bind="attr: { id: azureDevOps.PipelineIdUid(),
+                                          name: azureDevOps.PipelineIdUid(),
+                                          'aria-labelledby': azureDevOps.PipelineIdUid() + '-label',
+                                          'aria-describedby': azureDevOps.PipelineIdUid() + '-validation-message' },
+                                          trimmedValue: azureDevOps.PendingPipelineId" data-val-required="Pipeline ID is required."
+                                                                                    data-val-regex="Pipeline ID must be a positive whole number, e.g. 42."
+                                                                                    data-val-regex-pattern="^[1-9][0-9]{0,9}$" data-val="true" />
+                <span class="field-validation-valid help-block" role="alert" aria-live="assertive" data-valmsg-replace="true" data-bind="attr: { 'data-valmsg-for': azureDevOps.PipelineIdUid(), id: azureDevOps.PipelineIdUid() + '-validation-message' }"></span>
+
+                <!-- Lookup: organization + project + pipeline name -> pipeline ID -->
+                <div class="azdo-lookup">
+                    <span class="control-label" data-bind="attr: { id: azureDevOps.LookupPipelineNameUid() + '-label' }">Don't know the ID? Look it up by project and pipeline name</span>
+                    <div class="input-group">
+                        <input type="text" class="form-control input-brand" placeholder="Project, e.g. MyProject" aria-label="Azure DevOps project name"
+                               data-bind="attr: { id: azureDevOps.LookupProjectNameUid() },
+                                          trimmedValue: azureDevOps.LookupProjectName" />
+                        <span class="input-group-addon" aria-hidden="true">/</span>
+                        <input type="text" class="form-control input-brand" placeholder="Pipeline, e.g. publish-nuget" aria-label="Azure DevOps pipeline name"
+                               data-bind="attr: { id: azureDevOps.LookupPipelineNameUid(),
+                                                  'aria-describedby': azureDevOps.LookupPipelineNameUid() + '-message' },
+                                          trimmedValue: azureDevOps.LookupPipelineName" />
+                        <span class="input-group-btn">
+                            <button type="button" class="btn btn-brand-secondary" aria-label="Look up pipeline ID and fill it in" title="Look up pipeline ID"
+                                    data-bind="click: azureDevOps.LookupPipelineId,
+                                               enable: azureDevOps.LookupOrganizationName() && azureDevOps.LookupProjectName() && azureDevOps.LookupPipelineName() && !azureDevOps.LookupPipelineIdPending()">
+                                <i class="ms-Icon ms-Icon--Up" aria-hidden="true"></i>
+                            </button>
+                        </span>
+                    </div>
+                    <span class="help-block">Uses the organization name entered above.</span>
+                    <span class="help-block" role="status" aria-live="polite"
+                          data-bind="text: azureDevOps.LookupPipelineIdMessage, attr: { id: azureDevOps.LookupPipelineNameUid() + '-message' }"></span>
+                </div>
+            </div>
+        </div>
+        <!-- /ko -->
+
         <!-- Policy Scopes -->
         <div class="row">
             <div class="col-sm-7 form-group">
@@ -627,6 +719,7 @@
                          PackagePushVersionScope = NuGetScopes.PackagePushVersion,
                          PackageUnlistScope = NuGetScopes.PackageUnlist,
                          PackageStageScope = NuGetScopes.PackageStage,
+                         IsAzureDevOpsEnabled = Model.IsAzureDevOpsEnabled,
                          GenerateUrl = Url.GenerateTrustedPublisherPolicy(),
                          EditUrl = Url.EditTrustedPublisherPolicy(),
                          EnableUrl = Url.EnableTrustedPublisherPolicy(),
