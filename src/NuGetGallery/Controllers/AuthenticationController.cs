@@ -377,7 +377,11 @@ namespace NuGetGallery
             OwinContext.Authentication.SignOut();
 
             if (!string.IsNullOrEmpty(returnUrl)
-                && (returnUrl.Contains("account") || returnUrl.Contains("Admin")))
+                && (returnUrl.IndexOf("account", StringComparison.OrdinalIgnoreCase) >= 0
+                    || returnUrl.IndexOf("Admin", StringComparison.OrdinalIgnoreCase) >= 0
+                    || returnUrl.IndexOf("organization", StringComparison.OrdinalIgnoreCase) >= 0
+                    || returnUrl.IndexOf("/manage", StringComparison.OrdinalIgnoreCase) >= 0
+                    || returnUrl.IndexOf("/upload", StringComparison.OrdinalIgnoreCase) >= 0))
             {
                 returnUrl = null;
             }

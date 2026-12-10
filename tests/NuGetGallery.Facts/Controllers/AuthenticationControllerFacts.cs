@@ -170,6 +170,9 @@ namespace NuGetGallery.Controllers
             [Theory]
             [InlineData("account/profile")]
             [InlineData("Admin/SupportRequest")]
+            [InlineData("/organization/nuget")]
+            [InlineData("/packages/Foo/Manage")]
+            [InlineData("/packages/manage/upload")]
             public void WillNotRedirectToTheReturnUrlWhenReturnUrlContains(string returnUrl)
             {
                 var controller = GetController<AuthenticationController>();
