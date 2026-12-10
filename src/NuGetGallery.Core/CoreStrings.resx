@@ -144,6 +144,9 @@
   <data name="Manifest_InvalidVersion" xml:space="preserve">
     <value>The package manifest contains an invalid Version: '{0}'</value>
   </data>
+  <data name="Manifest_VersionIncompatibleWithLegacyClients" xml:space="preserve">
+    <value>The package manifest contains a version that's incompatible with legacy clients: '{0}'</value>
+  </data>
   <data name="Manifest_MissingId" xml:space="preserve">
     <value>The package manifest is missing the Id field</value>
   </data>

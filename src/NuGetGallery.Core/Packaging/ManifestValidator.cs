@@ -192,7 +192,7 @@ namespace NuGetGallery.Packaging
             {
                 return new ValidationResult(string.Format(
                     CultureInfo.CurrentCulture,
-                    CoreStrings.Manifest_InvalidVersion,
+                    CoreStrings.Manifest_VersionIncompatibleWithLegacyClients,
                     version));
             }
 

@@ -476,7 +476,17 @@ namespace NuGetGallery.Packaging
         {
             var nuspecStream = CreateNuspecStream(string.Format(NuSpecPlaceholderVersion, version));
 
-            Assert.Equal(new[] {String.Format(CoreStrings.Manifest_InvalidVersion, version)}, GetErrors(nuspecStream));
+            Assert.Equal(new[] {String.Format(CoreStrings.Manifest_VersionIncompatibleWithLegacyClients, version)}, GetErrors(nuspecStream));
+        }
+
+        [Theory]
+        [InlineData("2.0.0-0")]
+        [InlineData("1.0.0--")]
+        public void ReturnsErrorIfNonSemVer2DependencyVersionIsNotCompliantWith2XClients(string version)
+        {
+            var nuspecStream = CreateNuspecStream(string.Format(NuSpecDependencyVersionPlaceholder, version));
+
+            Assert.Equal(new[] { String.Format(CoreStrings.Manifest_VersionIncompatibleWithLegacyClients, version) }, GetErrors(nuspecStream));
         }
 
         [Fact]
