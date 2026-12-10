@@ -2,11 +2,13 @@
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 using System.Web.Mvc;
 using System.Web.UI;
+using NuGet.Services.Entities;
 using NuGet.Versioning;
 using NuGetGallery.Configuration;
 
@@ -18,6 +20,7 @@ namespace NuGetGallery
         private readonly IStatisticsService _statisticsService = null;
         private readonly IAggregateStatsService _aggregateStatsService = null;
         private readonly IAppConfiguration _appConfiguration = null;
+        private readonly IPackageService _packageService = null;
 
         private static readonly string[] PackageDownloadsByVersionDimensions = new[]
         {
@@ -47,11 +50,13 @@ namespace NuGetGallery
         public StatisticsController(
             IStatisticsService statisticsService,
             IAggregateStatsService aggregateStatsService,
-            IAppConfiguration appConfiguration)
+            IAppConfiguration appConfiguration,
+            IPackageService packageService = null)
         {
             _statisticsService = statisticsService;
             _aggregateStatsService = aggregateStatsService;
             _appConfiguration = appConfiguration;
+            _packageService = packageService;
         }
 
         [AcceptVerbs(HttpVerbs.Get | HttpVerbs.Head)]
@@ -260,6 +265,8 @@ namespace NuGetGallery
             {
                 report = await _statisticsService.GetPackageDownloadsByVersion(id);
 
+                FilterUnlistedPackageVersions(report, id);
+
                 ProcessReport(report, groupby, PackageDownloadsByVersionDimensions, id);
             }
             catch (StatisticsReportNotFoundException)
@@ -277,6 +284,15 @@ namespace NuGetGallery
 
         private async Task<StatisticsPackagesReport> GetPackageDownloadsDetailReport(string id, string version, string[] groupby)
         {
+            if (_packageService != null && !string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(version))
+            {
+                var package = _packageService.FindPackageByIdAndVersion(id, version);
+                if (package != null && !CanViewPackageVersion(package, GetCurrentUser()))
+                {
+                    return null;
+                }
+            }
+
             StatisticsPackagesReport report = null;
             try
             {
@@ -295,6 +311,51 @@ namespace NuGetGallery
             }
 
             return report;
+        }
+
+        private void FilterUnlistedPackageVersions(StatisticsPackagesReport report, string id)
+        {
+            if (report?.Facts == null || _packageService == null || string.IsNullOrEmpty(id))
+            {
+                return;
+            }
+
+            var packages = _packageService.FindPackagesById(id, includePackageRegistration: true);
+            if (packages == null)
+            {
+                return;
+            }
+
+            var currentUser = GetCurrentUser();
+            var visibleVersions = new HashSet<string>(
+                packages
+                    .Where(p => CanViewPackageVersion(p, currentUser))
+                    .Select(p => p.NormalizedVersion),
+                StringComparer.OrdinalIgnoreCase);
+
+            report.Facts = report.Facts
+                .Where(f =>
+                {
+                    if (!f.Dimensions.TryGetValue(GalleryConstants.StatisticsDimensions.Version, out var version))
+                    {
+                        return true;
+                    }
+
+                    if (NuGetVersion.TryParse(version, out var parsedVersion))
+                    {
+                        return visibleVersions.Contains(parsedVersion.ToNormalizedString());
+                    }
+
+                    return visibleVersions.Contains(version);
+                })
+                .ToList();
+        }
+
+        private static bool CanViewPackageVersion(Package package, User currentUser)
+        {
+            return package.Listed
+                || ActionsRequiringPermissions.DisplayPrivatePackageMetadata
+                    .CheckPermissionsOnBehalfOfAnyAccount(currentUser, package) == PermissionsCheckResult.Allowed;
         }
 
         private void ProcessReport(StatisticsPackagesReport report, string[] groupby, string[] dimensions, string id)

@@ -13,6 +13,7 @@ using System.Web.Mvc;
 using System.Web.Routing;
 using Moq;
 using Newtonsoft.Json.Linq;
+using NuGet.Services.Entities;
 using NuGetGallery.Configuration;
 using NuGetGallery.Cookies;
 using NuGetGallery.Framework;
@@ -444,6 +445,89 @@ namespace NuGetGallery
             Assert.Equal(603, actualReport.Total);
             Assert.True(actualReport.LastUpdatedUtc.HasValue);
             Assert.Equal(updatedUtc, actualReport.LastUpdatedUtc.Value);
+        }
+
+        [Theory]
+        [InlineData(false, 101)]
+        [InlineData(true, 603)]
+        public async Task PackageDownloadsByVersionReport_HidesUnlistedVersionsForNonOwners(bool isOwner, long expectedTotal)
+        {
+            const string PackageId = "A";
+
+            JObject report = new JObject
+            {
+                { "Downloads", 603 },
+                { "Items", new JArray
+                    {
+                        new JObject
+                        {
+                            { "Version", "1.0.0" },
+                            { "Downloads", 101 },
+                            { "Items", new JArray
+                                {
+                                    new JObject
+                                    {
+                                        { "ClientName", "NuGet" },
+                                        { "ClientVersion", "2.1" },
+                                        { "Operation", "Install" },
+                                        { "Downloads", 101 }
+                                    }
+                                }
+                            }
+                        },
+                        new JObject
+                        {
+                            { "Version", "2.0.0" },
+                            { "Downloads", 502 },
+                            { "Items", new JArray
+                                {
+                                    new JObject
+                                    {
+                                        { "ClientName", "NuGet" },
+                                        { "ClientVersion", "2.1" },
+                                        { "Operation", "Install" },
+                                        { "Downloads", 502 }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            var fakeReportService = new Mock<IReportService>();
+            fakeReportService
+                .Setup(x => x.Load("recentpopularity/recentpopularitydetail_a.json"))
+                .Returns(Task.FromResult(new StatisticsReport(report.ToString(), new DateTime(2001, 1, 1))));
+
+            var owner = new User { Key = 1, Username = "owner" };
+            var otherUser = new User { Key = 2, Username = "other" };
+            var registration = new PackageRegistration { Id = PackageId, Owners = new List<User> { owner } };
+            var packages = new List<Package>
+            {
+                new Package { PackageRegistration = registration, NormalizedVersion = "1.0.0", Listed = true },
+                new Package { PackageRegistration = registration, NormalizedVersion = "2.0.0", Listed = false },
+            };
+
+            var packageService = new Mock<IPackageService>();
+            packageService
+                .Setup(x => x.FindPackagesById(PackageId, true))
+                .Returns(packages);
+
+            var controller = new StatisticsController(
+                new JsonStatisticsService(fakeReportService.Object, new DateTimeProvider()),
+                new Mock<IAggregateStatsService>().Object,
+                new Mock<IAppConfiguration>().Object,
+                packageService.Object);
+
+            TestUtility.SetupHttpContextMockForUrlGeneration(new Mock<HttpContextBase>(), controller);
+            controller.SetCurrentUser(isOwner ? owner : otherUser);
+
+            var actualReport = (StatisticsPackagesReport)((JsonResult)await controller.PackageDownloadsByVersionReport(
+                PackageId,
+                new[] { GalleryConstants.StatisticsDimensions.Version })).Data;
+
+            Assert.Equal(expectedTotal, actualReport.Total);
         }
 
         [Fact]
