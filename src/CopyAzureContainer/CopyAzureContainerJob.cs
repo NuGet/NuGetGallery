@@ -92,12 +92,32 @@ namespace CopyAzureContainer
 
         private async Task<bool> TryCopyContainerAsync(AzureContainerInfo containerInfo, DateTimeOffset date)
         {
-            var sw = new Stopwatch();
             var azCopyTempFolder = $@"{Directory.GetCurrentDirectory()}\azCopy_{containerInfo.ContainerName}";
             Environment.SetEnvironmentVariable("AZCOPY_JOB_PLAN_LOCATION", azCopyTempFolder);
             Environment.SetEnvironmentVariable("AZCOPY_LOG_LOCATION", azCopyTempFolder);
-            var destContainer = FormatDestinationContainerName(date, containerInfo.ContainerName);
             RefreshLogData(azCopyTempFolder);
+
+            try
+            {
+                return await TryCopyContainerAsync(containerInfo, date, azCopyTempFolder);
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(azCopyTempFolder, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    Logger.LogError(LogEvents.DeleteLogDataFailed, ex, "Exception on delete AzCopy data {logFolder}.", azCopyTempFolder);
+                }
+            }
+        }
+
+        private async Task<bool> TryCopyContainerAsync(AzureContainerInfo containerInfo, DateTimeOffset date, string azCopyTempFolder)
+        {
+            var sw = new Stopwatch();
+            var destContainer = FormatDestinationContainerName(date, containerInfo.ContainerName);
 
             if (await TryCreateDestinationContainerAsync(destContainer))
             {
