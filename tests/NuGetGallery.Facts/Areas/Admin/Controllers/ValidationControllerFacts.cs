@@ -35,6 +35,7 @@ namespace NuGetGallery.Areas.Admin.Controllers
                     Mock.Of<IEntityRepository<PackageValidation>>(),
                     _packages.Object,
                     _symbolPackages.Object,
+                    Mock.Of<IEntityRepository<ScanOperationState>>(),
                     _validationService.Object,
                     Mock.Of<IAuditingService>());
 
