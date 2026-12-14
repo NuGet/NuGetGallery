@@ -554,31 +554,6 @@
                                           data-val-regex="Pipeline ID must be a positive whole number, e.g. 42."
                                           data-val-regex-pattern="^[1-9][0-9]*$" data-val="true" />
                 <span class="field-validation-valid help-block" role="alert" aria-live="assertive" data-valmsg-replace="true" data-bind="attr: { 'data-valmsg-for': azureDevOps.PipelineIdUid(), id: azureDevOps.PipelineIdUid() + '-validation-message' }"></span>
-
-                <!-- Lookup: organization + project + pipeline name -> pipeline ID -->
-                <div class="azdo-lookup">
-                    <span class="control-label" data-bind="attr: { id: azureDevOps.LookupPipelineNameUid() + '-label' }">Don't know the ID? Look it up by project and pipeline name</span>
-                    <div class="input-group">
-                        <input type="text" class="form-control input-brand" placeholder="Project, e.g. MyProject" aria-label="Azure DevOps project name"
-                               data-bind="attr: { id: azureDevOps.LookupProjectNameUid() },
-                                          trimmedValue: azureDevOps.LookupProjectName" />
-                        <span class="input-group-addon" aria-hidden="true">/</span>
-                        <input type="text" class="form-control input-brand" placeholder="Pipeline, e.g. publish-nuget" aria-label="Azure DevOps pipeline name"
-                               data-bind="attr: { id: azureDevOps.LookupPipelineNameUid(),
-                                                  'aria-describedby': azureDevOps.LookupPipelineNameUid() + '-message' },
-                                          trimmedValue: azureDevOps.LookupPipelineName" />
-                        <span class="input-group-btn">
-                            <button type="button" class="btn btn-brand-secondary" aria-label="Look up pipeline ID and fill it in" title="Look up pipeline ID"
-                                    data-bind="click: azureDevOps.LookupPipelineId,
-                                               enable: azureDevOps.LookupOrganizationName() && azureDevOps.LookupProjectName() && azureDevOps.LookupPipelineName() && !azureDevOps.LookupPipelineIdPending()">
-                                <i class="ms-Icon ms-Icon--Up" aria-hidden="true"></i>
-                            </button>
-                        </span>
-                    </div>
-                    <span class="help-block">Uses the organization name entered above.</span>
-                    <span class="help-block" role="status" aria-live="polite"
-                          data-bind="text: azureDevOps.LookupPipelineIdMessage, attr: { id: azureDevOps.LookupPipelineNameUid() + '-message' }"></span>
-                </div>
             </div>
         </div>
         <!-- /ko -->
