@@ -477,7 +477,7 @@ namespace NuGetGallery.Areas.Admin.Controllers
                                     Status = v.ValidationStatus.ToString(),
                                     Started = v.Started?.ToString("O"),
                                     ValidationStatusTimestamp = v.ValidationStatusTimestamp.ToString("O"),
-                                    ScanState = v.ScanState
+                                    StatusCode = v.ScanState
                                 })
                                 .ToList() ?? []
                         })

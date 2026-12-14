@@ -1921,7 +1921,7 @@ namespace NuGetGallery.Areas.Admin.Controllers
                 Assert.Equal("Incomplete", step.Status);
                 Assert.Equal("2026-01-01T00:00:00.0000000Z", step.Started);
                 Assert.Equal("2026-01-01T00:00:00.0000000Z", step.ValidationStatusTimestamp);
-                Assert.Equal(5, step.ScanState);
+                Assert.Equal(5, step.StatusCode);
             }
 
             [Fact]
