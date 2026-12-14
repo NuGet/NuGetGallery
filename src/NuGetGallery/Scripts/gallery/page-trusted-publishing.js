@@ -742,10 +742,15 @@
             };
 
             this.AttachExtensions = function () {
-                // Enable form validation. Drop any previously parsed rules so that fields rendered
-                // later (e.g. after switching the CI/CD provider) get their validation attributes applied.
+                // Enable form validation. Tear down any previous validator (including its event handlers)
+                // so that fields rendered later (e.g. after switching the CI/CD provider) get their
+                // validation attributes applied without accumulating handlers on every re-attach.
                 var $form = $("#" + self.FormUid());
-                $form.removeData("validator");
+                var existingValidator = $form.data("validator");
+                if (existingValidator) {
+                    existingValidator.destroy();
+                }
+                $form.off(".unobtrusiveValidation");
                 $form.removeData("unobtrusiveValidation");
                 $.validator.unobtrusive.parse($form);
                 var $validator = $form.validate();

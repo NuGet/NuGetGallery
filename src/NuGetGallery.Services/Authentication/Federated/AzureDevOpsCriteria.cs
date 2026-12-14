@@ -16,7 +16,7 @@ namespace NuGetGallery.Services.Authentication
         public string OrganizationId
         {
             get => _organizationId;
-            set => _organizationId = value?.Trim() ?? string.Empty;
+            set => _organizationId = NormalizeOrganizationId(value);
         }
 
         [JsonPropertyName("pipelineId")]
@@ -24,6 +24,20 @@ namespace NuGetGallery.Services.Authentication
         {
             get => _pipelineId;
             set => _pipelineId = value?.Trim() ?? string.Empty;
+        }
+
+        /// <summary>
+        /// Token claims are compared ordinally against the stored value, and Azure DevOps issues the
+        /// organization ID in lowercase "D" format. Normalize valid GUIDs to that form so that an
+        /// uppercase (but otherwise correct) GUID still matches. Invalid values are kept as entered
+        /// (trimmed) so validation can report them.
+        /// </summary>
+        private static string NormalizeOrganizationId(string value)
+        {
+            var trimmed = value?.Trim() ?? string.Empty;
+            return Guid.TryParseExact(trimmed, "D", out var guid)
+                ? guid.ToString("D")
+                : trimmed;
         }
 
         public bool IsValid(out string error)
