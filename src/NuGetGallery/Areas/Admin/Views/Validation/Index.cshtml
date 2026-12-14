@@ -220,7 +220,7 @@
                                     <th>Started</th>
                                     <th>Status</th>
                                     <th>Status Timestamp</th>
-                                    <th>Scan state code</th>
+                                    <th>Status Code</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -251,7 +251,7 @@
                                             }
                                         </td>
                                         <td>@ShowTimestamp(validation.ValidationStatusTimestamp)</td>
-                                        <td>@(validation.ScanState.HasValue ? validation.ScanState.Value.ToString() : "Not available")</td>
+                                        <td>@(validation.ScanState.HasValue ? validation.ScanState.Value.ToString() : "")</td>
                                     </tr>
                                 }
                             </tbody>
