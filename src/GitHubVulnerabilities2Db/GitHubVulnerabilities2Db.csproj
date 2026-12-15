@@ -19,4 +19,8 @@
     <ProjectReference Include="..\NuGet.Services.Github\NuGet.Services.GitHub.csproj" />
     <ProjectReference Include="..\NuGetGallery.Services\NuGetGallery.Services.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <!-- Avoids an NU1605 downgrade from Dapper.StrongName when restore does not prune framework packages (nuget.exe). -->
+    <PackageReference Include="System.Collections" NoWarn="NU1510" />
+  </ItemGroup>
 </Project>
