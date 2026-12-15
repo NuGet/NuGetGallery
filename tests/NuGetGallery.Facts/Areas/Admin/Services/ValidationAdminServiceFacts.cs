@@ -22,6 +22,14 @@ namespace NuGetGallery.Areas.Admin.Services
             {
                 // Arrange
                 var query = $"{_validationKey}\n{_validationSetTrackingId}";
+                _scanOperationStates
+                    .Setup(x => x.GetAll())
+                    .Returns(() => new[]
+                    {
+                        new ScanOperationState { PackageValidationKey = _validationKey, OperationType = 2, AttemptIndex = 0, ScanState = 4 },
+                        new ScanOperationState { PackageValidationKey = _validationKey, OperationType = 2, AttemptIndex = 1, ScanState = 5 },
+                        new ScanOperationState { PackageValidationKey = _validationKey, OperationType = 3, AttemptIndex = 1, ScanState = 2 },
+                    }.AsQueryable());
 
                 // Act
                 var actual = _target.Search(query);
@@ -29,6 +37,7 @@ namespace NuGetGallery.Areas.Admin.Services
                 // Assert
                 Assert.Single(actual);
                 Assert.Same(_validationSet, actual[0]);
+                Assert.Equal(5, _validation.ScanState);
             }
         }
 
@@ -188,6 +197,7 @@ namespace NuGetGallery.Areas.Admin.Services
             protected readonly Mock<IEntityRepository<PackageValidation>> _validations;
             protected readonly Mock<IEntityRepository<Package>> _packages;
             protected readonly Mock<IEntityRepository<SymbolPackage>> _symbolPackages;
+            protected readonly Mock<IEntityRepository<ScanOperationState>> _scanOperationStates;
             protected readonly Mock<IValidationService> _validationService;
             protected readonly Mock<IAuditingService> _auditingService;
             protected readonly ValidationAdminService _target;
@@ -217,6 +227,10 @@ namespace NuGetGallery.Areas.Admin.Services
                 _validations = new Mock<IEntityRepository<PackageValidation>>();
                 _packages = new Mock<IEntityRepository<Package>>();
                 _symbolPackages = new Mock<IEntityRepository<SymbolPackage>>();
+                _scanOperationStates = new Mock<IEntityRepository<ScanOperationState>>();
+                _scanOperationStates
+                    .Setup(x => x.GetAll())
+                    .Returns(() => Enumerable.Empty<ScanOperationState>().AsQueryable());
                 _validationService = new Mock<IValidationService>();
                 _auditingService = new Mock<IAuditingService>();
 
@@ -238,6 +252,7 @@ namespace NuGetGallery.Areas.Admin.Services
                     _validations.Object,
                     _packages.Object,
                     _symbolPackages.Object,
+                    _scanOperationStates.Object,
                     _validationService.Object,
                     _auditingService.Object);
             }
