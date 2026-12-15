@@ -340,6 +340,9 @@ namespace NuGetGallery.Services.Authentication
             [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1\",\"pipelineId\":\"12345\"}", "The policy criteria value is not valid: The organization ID is invalid.")]
             [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\" \"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
             [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"abcde\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"-5\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"0\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"1.5\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
             public void RejectsInvalidCriteriaForAzureDevOpsPolicy(string criteria, string expectedUserMessage)
             {
                 // Arrange
@@ -1103,6 +1106,8 @@ namespace NuGetGallery.Services.Authentication
             [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1\",\"pipelineId\":\"12345\"}", "The policy criteria value is not valid: The organization ID is invalid.")]
             [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\" \"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
             [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"abcde\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"-5\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
+            [InlineData("{\"organizationId\":\"0c25520f-c7eb-4bc1-919c-3870a18620ef\",\"pipelineId\":\"0\"}", "The policy criteria value is not valid: The pipeline ID is invalid.")]
             public async Task RejectsInvalidCriteria(string criteria, string error)
             {
                 // Arrange
