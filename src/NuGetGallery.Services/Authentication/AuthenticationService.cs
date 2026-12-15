@@ -23,7 +23,7 @@ using static NuGetGallery.ServicesConstants;
 
 namespace NuGetGallery.Authentication
 {
-    public class AuthenticationService: IAuthenticationService
+    public class AuthenticationService : CredentialRemovalService, IAuthenticationService
     {
         private Dictionary<string, Func<string, string>> _credentialFormatters;
         private readonly IDiagnosticsSource _trace;
@@ -40,7 +40,6 @@ namespace NuGetGallery.Authentication
         /// </summary>
         protected AuthenticationService()
         {
-            Auditing = AuditingService.None;
             Authenticators = new Dictionary<string, Authenticator>();
             InitCredentialFormatters();
         }
@@ -50,13 +49,12 @@ namespace NuGetGallery.Authentication
             IAuditingService auditing, IEnumerable<Authenticator> providers, ICredentialBuilder credentialBuilder,
             ICredentialValidator credentialValidator, IDateTimeProvider dateTimeProvider, ITelemetryService telemetryService,
             IContentObjectService contentObjectService, IFeatureFlagService featureFlagService)
+            : base(entities, auditing)
         {
             InitCredentialFormatters();
 
-            Entities = entities ?? throw new ArgumentNullException(nameof(entities));
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _trace = diagnostics?.SafeGetSource("AuthenticationService") ?? throw new ArgumentNullException(nameof(diagnostics));
-            Auditing = auditing ?? throw new ArgumentNullException(nameof(auditing)); ;
             Authenticators = providers?.ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase) ?? throw new ArgumentNullException(nameof(providers));
             _credentialBuilder = credentialBuilder ?? throw new ArgumentNullException(nameof(credentialBuilder));
             _credentialValidator = credentialValidator ?? throw new ArgumentNullException(nameof(credentialValidator));
@@ -66,9 +64,7 @@ namespace NuGetGallery.Authentication
             _featureFlagService = featureFlagService ?? throw new ArgumentNullException(nameof(featureFlagService));
         }
 
-        public IEntitiesContext Entities { get; private set; }
         public IDictionary<string, Authenticator> Authenticators { get; private set; }
-        public IAuditingService Auditing { get; private set; }
 
         private void InitCredentialFormatters()
         {
@@ -699,18 +695,6 @@ namespace NuGetGallery.Authentication
         {
             return credential.HasExpired || (credential.IsApiKey() && !credential.IsScopedApiKey()
                 && !credential.HasBeenUsedInLastDays(_config.ExpirationInDaysForApiKeyV1));
-        }
-
-        public virtual async Task RemoveCredential(User user, Credential cred, bool commitChanges = true)
-        {
-            await Auditing.SaveAuditRecordAsync(new UserAuditRecord(user, AuditedUserAction.RemoveCredential, cred));
-            user.Credentials.Remove(cred);
-            Entities.Credentials.Remove(cred);
-
-            if (commitChanges)
-            {
-                await Entities.SaveChangesAsync();
-            }
         }
 
         public virtual async Task EditCredentialScopes(User user, Credential cred, ICollection<Scope> newScopes)

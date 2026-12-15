@@ -304,33 +304,9 @@ namespace NuGetGallery
 #if NETFRAMEWORK
                 HttpServerUtility.UrlTokenEncode (hashBytes),
 #else
-                Base64UrlEncode (hashBytes),
+                CryptographyService.UrlTokenEncode (hashBytes),
 #endif
                 extension);
         }
-
-#if !NETFRAMEWORK
-        /// <summary>
-        /// Equivalent to HttpServerUtility.UrlTokenEncode for non-Framework targets.
-        /// Produces the same output: base64 with '+' → '-', '/' → '_', padding '=' stripped,
-        /// and a trailing digit indicating the number of removed padding characters.
-        /// </summary>
-        private static string Base64UrlEncode(byte[] data)
-        {
-            var base64 = Convert.ToBase64String(data);
-            int paddingCount = 0;
-            while (paddingCount < base64.Length && base64[base64.Length - 1 - paddingCount] == '=')
-            {
-                paddingCount++;
-            }
-
-            var result = base64
-                .Substring(0, base64.Length - paddingCount)
-                .Replace('+', '-')
-                .Replace('/', '_');
-
-            return result + paddingCount.ToString(CultureInfo.InvariantCulture);
-        }
-#endif
     }
 }

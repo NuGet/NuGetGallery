@@ -6,17 +6,8 @@ using NuGet.Services.Entities;
 
 namespace NuGetGallery.Authentication
 {
-    public interface IAuthenticationService
+    public interface IAuthenticationService : ICredentialRemovalService
     {
-        /// <summary>
-        /// Remove a credential from a user
-        /// </summary>
-        /// <param name="user">User to remove credential from</param>
-        /// <param name="cred">Credential to remove</param>
-        /// <param name="commitChanges">Default true. Commits changes immediately if true.</param>
-        /// <returns>Returns a task that will complete when the credential has succesfully been removed.</returns>
-        Task RemoveCredential(User user, Credential cred, bool commitChanges = true);
-
         /// <summary>
         /// Create the CredentialViewModel given the credential
         /// </summary>

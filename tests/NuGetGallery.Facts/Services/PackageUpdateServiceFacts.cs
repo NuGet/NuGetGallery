@@ -103,7 +103,7 @@ namespace NuGetGallery.Services
                     unlistedPackage,
                 };
 
-                var packageServiceMock = GetMock<IPackageService>();
+                var packageServiceMock = GetMock<ICorePackageService>();
                 packageServiceMock
                     .Setup(x => x.UpdateIsLatestAsync(registration, false))
                     .Returns(Task.CompletedTask)
@@ -257,7 +257,7 @@ namespace NuGetGallery.Services
                 var packages = new[] { firstPackage, secondPackage }.ToList();
                 packageRegistration.Packages = packages;
 
-                var packageService = GetMock<IPackageService>();
+                var packageService = GetMock<ICorePackageService>();
                 if (packageLatestState != PackageLatestState.Not)
                 {
                     packageService

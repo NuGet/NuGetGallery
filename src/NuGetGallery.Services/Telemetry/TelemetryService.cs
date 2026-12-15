@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Security.Principal;
-using System.Web;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using NuGet.Services.Entities;
@@ -14,6 +13,9 @@ using NuGet.Services.FeatureFlags;
 using NuGet.Versioning;
 using NuGetGallery.Authentication;
 using NuGetGallery.Diagnostics;
+#if NETFRAMEWORK
+using System.Web;
+#endif
 
 namespace NuGetGallery
 {
@@ -750,21 +752,31 @@ namespace NuGetGallery
         }
         private static string GetClientVersion()
         {
+#if NETFRAMEWORK
             return HttpContext.Current?.Request?.Headers[ServicesConstants.ClientVersionHeaderName];
+#else
+            return null;
+#endif
         }
 
         private static string GetProtocolVersion()
         {
+#if NETFRAMEWORK
             return HttpContext.Current?.Request?.Headers[ServicesConstants.NuGetProtocolHeaderName];
+#else
+            return null;
+#endif
         }
 
         private static string GetClientInformation()
         {
+#if NETFRAMEWORK
             if (HttpContext.Current != null)
             {
                 HttpContextBase contextBase = new HttpContextWrapper(HttpContext.Current);
                 return contextBase.GetClientInformation();
             }
+#endif
 
             return null;
         }

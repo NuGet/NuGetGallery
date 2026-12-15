@@ -18,7 +18,7 @@ namespace NuGetGallery
     public class PackageOwnershipManagementService : IPackageOwnershipManagementService
     {
         private readonly IEntitiesContext _entitiesContext;
-        private readonly IPackageService _packageService;
+        private readonly IPackageOwnershipService _packageService;
         private readonly IReservedNamespaceService _reservedNamespaceService;
         private readonly IPackageOwnerRequestService _packageOwnerRequestService;
         private readonly IAuditingService _auditingService;
@@ -28,7 +28,7 @@ namespace NuGetGallery
 
         public PackageOwnershipManagementService(
             IEntitiesContext entitiesContext,
-            IPackageService packageService,
+            IPackageOwnershipService packageService,
             IReservedNamespaceService reservedNamespaceService,
             IPackageOwnerRequestService packageOwnerRequestService,
             IAuditingService auditingService,

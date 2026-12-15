@@ -18,7 +18,7 @@ namespace NuGetGallery
     /// only used by the NuGet gallery, as opposed to the <see cref="CorePackageService"/> which is intended for other
     /// components.
     /// </summary>
-    public interface IPackageService : ICorePackageService
+    public interface IPackageService : IPackageOwnershipService
     {
         /// <summary>
         /// Returns a package dependents object that includes a collection of the top packages that 
@@ -130,16 +130,12 @@ namespace NuGetGallery
         Package FilterLatestPackageBySuffix(IReadOnlyCollection<Package> packages,
             string version, bool prerelease);
 
-        IEnumerable<Package> FindPackagesByOwner(User user, bool includeUnlisted, bool includeVersions = false);
-
         IEnumerable<Package> FindPackagesByAnyMatchingOwner(User user, bool includeUnlisted, bool includeVersions = false);
 
         /// <summary>
         /// Finds ordinary packages for account deletion, excluding never-published staging.
         /// </summary>
         IEnumerable<Package> FindPackagesForAccountDeletion(User user);
-
-        IQueryable<PackageRegistration> FindPackageRegistrationsByOwner(User user);
 
         (IReadOnlyCollection<Package> Packages, long TotalDownloadCount, int PackageCount) FindPackagesByProfile(User user, int page, int pageSize);
 
@@ -182,28 +178,11 @@ namespace NuGetGallery
         Task PublishPackageAsync(string id, string version, bool commitChanges = true);
         Task PublishPackageAsync(Package package, bool commitChanges = true);
 
-        /// <summary>
-        /// Performs database changes to add a new package owner while removing the corresponding package owner request.
-        /// </summary>
-        /// <param name="package">Package to which owner is added.</param>
-        /// <param name="newOwner">New owner to add.</param>
-        /// <returns>Awaitable task.</returns>
-        Task AddPackageOwnerAsync(PackageRegistration package, User newOwner, bool commitChanges = true);
-
-        Task RemovePackageOwnerAsync(PackageRegistration package, User user, bool commitChanges = true);
-
-        /// <remarks>
-        /// A package is orphaned if it is not owned by a user account or an organization with user account members.
-        /// </remarks>
-        bool WillPackageBeOrphanedIfOwnerRemoved(PackageRegistration package, User ownerToRemove);
-
         Task SetLicenseReportVisibilityAsync(Package package, bool visible, bool commitChanges = true);
 
         Task EnsureValid(PackageArchiveReader packageArchiveReader);
 
         Task IncrementDownloadCountAsync(string id, string version, bool commitChanges = true);
-
-        Task UpdatePackageVerifiedStatusAsync(IReadOnlyCollection<PackageRegistration> package, bool isVerified, bool commitChanges = true);
 
         /// <summary>
         /// Sets the required signer on all owned package registrations.

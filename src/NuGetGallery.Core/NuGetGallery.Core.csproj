@@ -8,11 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
-    <Compile Remove="Auditing\AuditActor.cs" />
-    <Compile Remove="Auditing\AuditEntry.cs" />
-    <Compile Remove="Auditing\AuditingService.cs" />
     <Compile Remove="Auditing\CloudAuditingService.cs" />
-    <Compile Remove="Auditing\FileSystemAuditingService.cs" />
     <Compile Remove="Cookies\CookieComplianceService.cs" />
     <Compile Remove="Cookies\CookieExpirationService.cs" />
     <Compile Remove="Cookies\ICookieComplianceService.cs" />

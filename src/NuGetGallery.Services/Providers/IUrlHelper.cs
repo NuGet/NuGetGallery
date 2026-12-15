@@ -1,13 +1,11 @@
 ﻿// Copyright (c) .NET Foundation. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
-using System.Web.Mvc;
-
 namespace NuGetGallery
 {
     /// <summary>
     /// Provides a way for the service layer (NuGetGallery.Services) to produce URLs. In an ASP.NET MVC web project
-    /// this would be implemented by wrapping <see cref="UrlHelper"/> and an extension methods on that type.
+    /// this would be implemented by wrapping the MVC URL helper and its extension methods.
     /// </summary>
     public interface IUrlHelper
     {

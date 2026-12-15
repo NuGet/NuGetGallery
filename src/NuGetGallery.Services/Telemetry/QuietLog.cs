@@ -3,8 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+#if NETFRAMEWORK
 using System.Web;
 using System.Web.Routing;
+#endif
 
 namespace NuGetGallery
 {
@@ -58,6 +60,7 @@ namespace NuGetGallery
             }
         }
 
+#if NETFRAMEWORK
         internal static bool IsPIIRoute(RouteData route, out string operation)
         {
             if(route == null)
@@ -96,5 +99,6 @@ namespace NuGetGallery
 
             return obfuscatedServerVariables;
         }
+#endif
     }
 }

@@ -5,7 +5,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+#if NETFRAMEWORK
 using System.Web.WebPages;
+#endif
 
 namespace NuGetGallery
 {
@@ -26,6 +28,7 @@ namespace NuGetGallery
             return String.Join(", ", list);
         }
 
+#if NETFRAMEWORK
         public static HelperResult Flatten<T>(this IEnumerable<T> items, Func<T, HelperResult> template)
         {
             if (items == null)
@@ -36,6 +39,7 @@ namespace NuGetGallery
 
             return new HelperResult(writer => { writer.Write(String.Join(", ", formattedItems)); });
         }
+#endif
 
         public static bool AnySafe<T>(this IEnumerable<T> items)
         {

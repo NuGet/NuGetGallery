@@ -7,11 +7,13 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Security.Claims;
 using System.Threading.Tasks;
+using NuGetGallery.Auditing.Obfuscation;
+#if NETFRAMEWORK
+using System.Security.Claims;
 using System.Web;
 using NuGetGallery.Authentication;
-using NuGetGallery.Auditing.Obfuscation;
+#endif
 
 namespace NuGetGallery.Auditing
 {
@@ -50,6 +52,7 @@ namespace NuGetGallery.Auditing
 
         public static Task<AuditActor> GetAspNetOnBehalfOfAsync()
         {
+#if NETFRAMEWORK
             // Use HttpContext to build an actor representing the user performing the action
             var context = HttpContext.Current;
             if (context == null)
@@ -59,8 +62,12 @@ namespace NuGetGallery.Auditing
             }
 
             return GetAspNetOnBehalfOfAsync(new HttpContextWrapper(context));
+#else
+            return GetCurrentMachineActorAsync();
+#endif
         }
 
+#if NETFRAMEWORK
         public static Task<AuditActor> GetAspNetOnBehalfOfAsync(HttpContextBase context)
         {
             // Try to identify the client IP using various server variables
@@ -98,6 +105,7 @@ namespace NuGetGallery.Auditing
                 credentialKey,
                 DateTime.UtcNow));
         }
+#endif
 
         public static Task<AuditActor> GetCurrentMachineActorAsync()
         {

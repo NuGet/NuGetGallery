@@ -13,10 +13,10 @@ namespace NuGetGallery.AccountDeleter
     /// </summary>
     public class NuGetDeleteEvaluator : BaseUserEvaluator
     {
-        private IPackageService _packageService;
+        private IPackageOwnershipService _packageService;
         private ILogger<NuGetDeleteEvaluator> _logger;
 
-        public NuGetDeleteEvaluator(IPackageService packageService, ILogger<NuGetDeleteEvaluator> logger)
+        public NuGetDeleteEvaluator(IPackageOwnershipService packageService, ILogger<NuGetDeleteEvaluator> logger)
         {
             _packageService = packageService ?? throw new ArgumentNullException(nameof(logger));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));

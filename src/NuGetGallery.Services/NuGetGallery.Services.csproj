@@ -33,20 +33,89 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <Compile Include="AccountManagement\AccountDeleteMessage.cs" />
+    <Compile Include="AccountManagement\AccountDeleteMessageSerializer.cs" />
+    <Compile Include="AccountManagement\AccountDeletionOrphanPackagePolicy.cs" />
+    <Compile Include="AccountManagement\DeleteAccountService.cs" />
+    <Compile Include="AccountManagement\DeleteAccountStatus.cs" />
+    <Compile Include="AccountManagement\IDeleteAccountService.cs" />
+    <Compile Include="Authentication\CredentialKind.cs" />
+    <Compile Include="Authentication\CredentialRemovalService.cs" />
+    <Compile Include="Authentication\CredentialViewModel.cs" />
+    <Compile Include="Authentication\IAuthenticationService.cs" />
+    <Compile Include="Authentication\ICredentialRemovalService.cs" />
+    <Compile Include="Authentication\IdentityInformation.cs" />
+    <Compile Include="Authentication\NuGetScopes.cs" />
+    <Compile Include="Authentication\Providers\AuthenticatorUI.cs" />
+    <Compile Include="Authentication\ScopeViewModel.cs" />
+    <Compile Include="Configuration\IAppConfiguration.cs" />
+    <Compile Include="Configuration\IFeatureFlagService.cs" />
+    <Compile Include="Diagnostics\DiagnosticsService.cs" />
+    <Compile Include="Diagnostics\TraceDiagnosticsSource.cs" />
+    <Compile Include="Extensions\ClaimsExtensions.cs" />
+    <Compile Include="Extensions\CredentialExtensions.cs" />
+    <Compile Include="Extensions\IEnumerableExtensions.cs" />
+    <Compile Include="Extensions\PrincipalExtensions.cs" />
+    <Compile Include="Extensions\ScopeExtensions.cs" />
+    <Compile Include="Extensions\UserExtensions.cs" />
+    <Compile Include="Mail\GalleryEmailRecipientsUtility.cs" />
+    <Compile Include="Mail\Messages\PackageOwnerAddedMessage.cs" />
+    <Compile Include="Mail\Messages\PackageOwnerRemovedMessage.cs" />
+    <Compile Include="Mail\Messages\PackageOwnershipRequestCanceledMessage.cs" />
+    <Compile Include="Mail\Messages\PackageOwnershipRequestDeclinedMessage.cs" />
+    <Compile Include="Mail\Messages\PackageOwnershipRequestInitiatedMessage.cs" />
+    <Compile Include="Mail\Messages\PackageOwnershipRequestMessage.cs" />
+    <Compile Include="PackageManagement\ActionOnNewPackageContext.cs" />
     <Compile Include="PackageManagement\IIndexingService.cs" />
     <Compile Include="PackageManagement\IPackageBatchUpdateService.cs" />
+    <Compile Include="PackageManagement\IPackageOwnerRequestService.cs" />
+    <Compile Include="PackageManagement\IPackageOwnershipManagementService.cs" />
+    <Compile Include="PackageManagement\IPackageOwnershipService.cs" />
+    <Compile Include="PackageManagement\IPackageService.cs" />
+    <Compile Include="PackageManagement\IPackageUpdateService.cs" />
     <Compile Include="PackageManagement\IPackageVulnerabilitiesManagementService.cs" />
+    <Compile Include="PackageManagement\IReservedNamespaceService.cs" />
+    <Compile Include="PackageManagement\LatestPackageVersionsResult.cs" />
     <Compile Include="PackageManagement\PackageBatchUpdateService.cs" />
+    <Compile Include="PackageManagement\PackageDeleteDecision.cs" />
+    <Compile Include="PackageManagement\PackageOwnerRequestService.cs" />
+    <Compile Include="PackageManagement\PackageOwnershipManagementService.cs" />
+    <Compile Include="PackageManagement\PackageOwnershipService.cs" />
+    <Compile Include="PackageManagement\PackageUpdateService.cs" />
     <Compile Include="PackageManagement\PackageVulnerabilitiesManagementService.cs" />
+    <Compile Include="PackageManagement\ReservedNamespaceService.cs" />
+    <Compile Include="Permissions\*.cs" />
+    <Compile Include="Providers\IUrlHelper.cs" />
+    <Compile Include="Providers\RuntimeServiceProvider.cs" />
+    <Compile Include="Security\AutomaticOverwriteRequiredSignerPolicy.cs" />
+    <Compile Include="Security\ControlRequiredSignerPolicy.cs" />
     <Compile Include="Security\ISecurityPolicySubscriptionService.cs" />
     <Compile Include="Security\IUserSecurityPolicySubscription.cs" />
+    <Compile Include="Security\MicrosoftTeamSubscription.cs" />
+    <Compile Include="Security\RequireOrganizationTenantPolicy.cs" />
+    <Compile Include="Security\RequirePackageMetadataCompliancePolicy.cs" />
+    <Compile Include="Security\RequirePackageMetadataState.cs" />
+    <Compile Include="Security\RequiredSignerPolicy.cs" />
+    <Compile Include="Security\SecurityPolicyAction.cs" />
     <Compile Include="Security\SecurityPolicySubscriptionService.cs" />
     <Compile Include="Security\UserSecurityPolicySubscriptionContext.cs" />
+    <Compile Include="SupportRequest\ISupportRequestService.cs" />
+    <Compile Include="SupportRequest\SupportRequestService.cs" />
+    <Compile Include="Telemetry\ITelemetryService.cs" />
+    <Compile Include="Telemetry\QuietLog.cs" />
+    <Compile Include="Telemetry\TelemetryService.cs" />
+    <Compile Include="Telemetry\UserPackageDeleteEvent.cs" />
+    <Compile Include="Telemetry\UserPackageDeleteOutcome.cs" />
+    <Compile Include="UserManagement\IUserService.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <Reference Include="System.Configuration" />
     <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <PackageReference Include="System.ComponentModel.Composition" />
   </ItemGroup>
 
   <ItemGroup>

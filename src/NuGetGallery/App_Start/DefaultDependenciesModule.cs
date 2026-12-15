@@ -340,6 +340,7 @@ namespace NuGetGallery
             builder.RegisterType<PackageService>()
                 .AsSelf()
                 .As<IPackageService>()
+                .As<IPackageOwnershipService>()
                 .As<ICorePackageService>()
                 .InstancePerLifetimeScope();
 

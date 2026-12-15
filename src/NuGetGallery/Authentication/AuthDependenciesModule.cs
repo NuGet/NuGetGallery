@@ -14,6 +14,7 @@ namespace NuGetGallery.Authentication
             builder.RegisterType<AuthenticationService>()
                 .As<AuthenticationService>()
                 .As<IAuthenticationService>()
+                .As<ICredentialRemovalService>()
                 .InstancePerLifetimeScope();
 
             foreach (var instance in Authenticator.GetAllAvailable())

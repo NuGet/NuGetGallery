@@ -22,7 +22,7 @@ namespace NuGetGallery
         public IEntitiesContext EntitiesContext { get; protected set; }
         public IEntityRepository<ReservedNamespace> ReservedNamespaceRepository { get; protected set; }
         public IUserService UserService { get; protected set; }
-        public IPackageService PackageService { get; protected set; }
+        public IPackageOwnershipService PackageService { get; protected set; }
         public IAuditingService AuditingService { get; protected set; }
 
         protected ReservedNamespaceService() { }
@@ -31,7 +31,7 @@ namespace NuGetGallery
             IEntitiesContext entitiesContext,
             IEntityRepository<ReservedNamespace> reservedNamespaceRepository,
             IUserService userService,
-            IPackageService packageService,
+            IPackageOwnershipService packageService,
             IAuditingService auditing)
             : this()
         {

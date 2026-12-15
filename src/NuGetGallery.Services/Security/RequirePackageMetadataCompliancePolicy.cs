@@ -14,10 +14,14 @@ namespace NuGetGallery.Security
     /// <summary>
     /// User security policy that requires packages pushed by this user to be compliant with certain package metadata policies.
     /// </summary>
-    public class RequirePackageMetadataCompliancePolicy : PackageSecurityPolicyHandler
+    public class RequirePackageMetadataCompliancePolicy
+#if NETFRAMEWORK
+        : PackageSecurityPolicyHandler
+#endif
     {
         public const string PolicyName = nameof(RequirePackageMetadataCompliancePolicy);
 
+#if NETFRAMEWORK
         public string SubscriptionName => Name;
 
         public IEnumerable<UserSecurityPolicy> Policies { get; }
@@ -90,6 +94,7 @@ namespace NuGetGallery.Security
             // All good!
             return SecurityPolicyResult.SuccessResult;
         }
+#endif
 
         public static UserSecurityPolicy CreatePolicy(
             string subscription,

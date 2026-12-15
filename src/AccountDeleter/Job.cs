@@ -25,7 +25,6 @@ using NuGetGallery.Authentication;
 using NuGetGallery.Configuration;
 using NuGetGallery.Diagnostics;
 using NuGetGallery.Features;
-using NuGetGallery.Infrastructure.Authentication;
 using NuGetGallery.Security;
 using ConfigConstants = NuGet.Services.Configuration.Constants;
 
@@ -138,27 +137,21 @@ namespace NuGetGallery.AccountDeleter
                 services.AddScoped<IDiagnosticsService, DiagnosticsService>();
                 services.AddScoped<IDiagnosticsSource>(ds => new TraceDiagnosticsSource(nameof(TelemetryService), ds.GetRequiredService<ITelemetryClient>()));
 
-                services.AddScoped<IPackageService, PackageService>();
+                services.AddScoped<PackageOwnershipService>();
+                services.AddScoped<IPackageOwnershipService>(sp => sp.GetRequiredService<PackageOwnershipService>());
+                services.AddScoped<ICorePackageService>(sp => sp.GetRequiredService<PackageOwnershipService>());
                 services.AddScoped<IPackageUpdateService, PackageUpdateService>();
 
-                services.AddScoped<IAuthenticationService, AuthenticationService>();
-                services.AddScoped<ISupportRequestService, ISupportRequestService>();
+                services.AddScoped<ICredentialRemovalService, CredentialRemovalService>();
 
                 services.AddScoped<IFeatureFlagService, EmptyFeatureFlagService>();
                 services.AddScoped<IEditableFeatureFlagStorageService, EditableFeatureFlagFileStorageService>();
-                services.AddScoped<ICoreFileStorageService, CloudBlobFileStorageService>();
+                services.AddScoped<ICoreFileStorageService, CloudBlobCoreFileStorageService>();
                 services.AddScoped<ICloudBlobContainerInformationProvider, GalleryCloudBlobContainerInformationProvider>();
 
                 services.AddScoped<IUrlHelper, AccountDeleteUrlHelper>();
 
                 services.AddScoped<IIndexingService, EmptyIndexingService>();
-                services.AddScoped<ICredentialBuilder, CredentialBuilder>();
-                services.AddScoped<ICredentialValidator, CredentialValidator>();
-                services.AddScoped<IDateTimeProvider, DateTimeProvider>();
-                services.AddScoped<IContentObjectService, ContentObjectService>();
-                services.AddScoped<IContentService, ContentService>();
-                services.AddScoped<IFileStorageService, CloudBlobFileStorageService>();
-                services.AddScoped<ISourceDestinationRedirectPolicy, NoLessSecureDestinationRedirectPolicy>();
 
                 services.AddScoped<ISupportRequestService, SupportRequestService>();
                 services.AddScoped<ISupportRequestDbContext>(sp =>
@@ -170,14 +163,19 @@ namespace NuGetGallery.AccountDeleter
                 });
 
                 services.AddScoped<ITelemetryService, TelemetryService>();
-                services.AddScoped<ISecurityPolicyService, SecurityPolicyService>();
-                services.AddScoped<ISecurityPolicySubscriptionService>(
-                    serviceProvider => serviceProvider.GetRequiredService<ISecurityPolicyService>());
+                services.AddScoped<IUserSecurityPolicySubscription, ControlRequiredSignerPolicy>();
+                services.AddScoped<IUserSecurityPolicySubscription, AutomaticallyOverwriteRequiredSignerPolicy>();
+                services.AddScoped<IUserSecurityPolicySubscription>(sp => RequireOrganizationTenantPolicy.Create());
+                services.AddScoped<IUserSecurityPolicySubscription, MicrosoftTeamSubscription>();
+                services.AddScoped<ISecurityPolicySubscriptionService>(sp => new SecurityPolicySubscriptionService(
+                    sp.GetRequiredService<IEntitiesContext>(),
+                    sp.GetRequiredService<IAuditingService>(),
+                    sp.GetRequiredService<IDiagnosticsService>().SafeGetSource("SecurityPolicyService"),
+                    sp.GetServices<IUserSecurityPolicySubscription>()));
                 services.AddScoped<IAppConfiguration, GalleryConfiguration>();
                 services.AddScoped<IPackageOwnershipManagementService, PackageOwnershipManagementService>();
                 services.AddScoped<IPackageOwnerRequestService, PackageOwnerRequestService>();
                 services.AddScoped<IReservedNamespaceService, ReservedNamespaceService>();
-                services.AddScoped<MicrosoftTeamSubscription>();
 
                 RegisterAuditingServices(services);
             }

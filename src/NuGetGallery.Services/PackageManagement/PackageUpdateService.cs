@@ -12,12 +12,12 @@ namespace NuGetGallery
 {
     public class PackageUpdateService : PackageBatchUpdateService, IPackageUpdateService
     {
-        private readonly IPackageService _packageService;
+        private readonly ICorePackageService _packageService;
         private readonly ITelemetryService _telemetryService;
         private readonly IAuditingService _auditingService;
 
         public PackageUpdateService(
-            IPackageService packageService,
+            ICorePackageService packageService,
             IEntitiesContext entitiesContext,
             ITelemetryService telemetryService,
             IAuditingService auditingService,

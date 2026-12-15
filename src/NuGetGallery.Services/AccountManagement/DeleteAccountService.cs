@@ -22,12 +22,12 @@ namespace NuGetGallery
         private readonly IEntityRepository<AccountDelete> _accountDeleteRepository;
         private readonly IEntityRepository<PackageDelete> _packageDeleteRepository;
         private readonly IEntitiesContext _entitiesContext;
-        private readonly IPackageService _packageService;
+        private readonly IPackageOwnershipService _packageService;
         private readonly IPackageUpdateService _packageUpdateService;
         private readonly IPackageOwnershipManagementService _packageOwnershipManagementService;
         private readonly IReservedNamespaceService _reservedNamespaceService;
         private readonly ISecurityPolicySubscriptionService _securityPolicyService;
-        private readonly IAuthenticationService _authService;
+        private readonly ICredentialRemovalService _authService;
         private readonly IEntityRepository<PackageDeprecation> _deprecationRepository;
         private readonly IEntityRepository<User> _userRepository;
         private readonly IEntityRepository<Scope> _scopeRepository;
@@ -44,12 +44,12 @@ namespace NuGetGallery
             IEntityRepository<User> userRepository,
             IEntityRepository<Scope> scopeRepository,
             IEntitiesContext entitiesContext,
-            IPackageService packageService,
+            IPackageOwnershipService packageService,
             IPackageUpdateService packageUpdateService,
             IPackageOwnershipManagementService packageOwnershipManagementService,
             IReservedNamespaceService reservedNamespaceService,
             ISecurityPolicySubscriptionService securityPolicyService,
-            IAuthenticationService authService,
+            ICredentialRemovalService authService,
             ISupportRequestService supportRequestService,
             IEditableFeatureFlagStorageService featureFlagService,
             IAuditingService auditingService,
