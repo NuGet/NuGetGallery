@@ -18,8 +18,9 @@
 
   <Target Name="BatchSign">
     <ItemGroup Condition="'$(ExcludeProjects)' != ''">
-      <_ProjectsToSign Remove="@(_ProjectsToSign)"
+      <_ExcludedProjectsToSign Include="@(_ProjectsToSign)"
         Condition="$(_NormalizedExcludeProjects.Contains('|%(Filename)%(Extension)|'))" />
+      <_ProjectsToSign Remove="@(_ExcludedProjectsToSign)" />
     </ItemGroup>
     <Message Text="Projects considered:%0A@(_ProjectsToSign, '%0a')" Importance="High" />
     <ItemGroup>
@@ -36,6 +37,24 @@
           TaskParameter="TargetOutputs"
           ItemName="UnfilteredFilesToSign" />
     </MSBuild>
+    <!--
+    Excluded projects (legacy web projects that dotnet msbuild cannot evaluate) sign their own output when they are
+    packaged, but other projects' bin directories still contain copies of their output assembly. Sign those copies, as
+    EnumerateFilesToSign would. This assumes the assembly name matches the project file name.
+    -->
+    <PropertyGroup Condition="'@(_ExcludedProjectsToSign)' != ''">
+      <_SignRepositoryRoot>$([MSBuild]::EnsureTrailingSlash('$(RepositoryRootDirectory)'))</_SignRepositoryRoot>
+      <_ExcludedProjectAssemblyGlobs>@(_ExcludedProjectsToSign->'$(_SignRepositoryRoot)**\%(Filename).dll')</_ExcludedProjectAssemblyGlobs>
+      <_ExcludedProjectDirectoryGlobs>@(_ExcludedProjectsToSign->'%(RootDir)%(Directory)**')</_ExcludedProjectDirectoryGlobs>
+    </PropertyGroup>
+    <ItemGroup Condition="'@(_ExcludedProjectsToSign)' != ''">
+      <_ExcludedProjectAssemblyCopyToSign Include="$(_ExcludedProjectAssemblyGlobs)" Exclude="$(_ExcludedProjectDirectoryGlobs)" />
+      <UnfilteredFilesToSign Include="@(_ExcludedProjectAssemblyCopyToSign->'%(FullPath)')" KeepDuplicates="false">
+        <Authenticode>Microsoft400</Authenticode>
+        <StrongName>MsSharedLib72</StrongName>
+      </UnfilteredFilesToSign>
+    </ItemGroup>
+    <Message Text="Copies of excluded projects' assemblies to sign:%0A@(_ExcludedProjectAssemblyCopyToSign, '%0A')" Importance="High" />
     <FindDuplicateFiles Files="@(UnfilteredFilesToSign)" SkipAuthenticodeSubjects="$(SkipAuthenticodeSubjects)">
       <Output
         TaskParameter="UniqueFiles"
