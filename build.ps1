@@ -99,7 +99,7 @@ Invoke-BuildStep 'Building jobs functional test solution' {
 
 Invoke-BuildStep 'Signing the binaries' {
         Trace-Log "Before calling Sign-Binaries"
-        Sign-Binaries -Configuration $Configuration -BuildNumber $BuildNumber -UseDotnet -ExcludeProjects "NuGetGallery.csproj|NuGetCDNRedirect.csproj"
+        Sign-Binaries -Configuration $Configuration -BuildNumber $BuildNumber
     } `
     -skip:$SkipArtifacts `
     -ev +BuildErrors
