@@ -23,6 +23,8 @@ namespace NuGetGallery.FunctionalTests
 
         internal static bool IsCloudTestWorker => Environment.GetEnvironmentVariable("CloudTestWorkerCustomVstestExe") != null;
 
+        internal static bool IsReadOnlyMode => bool.Parse(Environment.GetEnvironmentVariable("NuGetGalleryReadOnlyMode") ?? bool.FalseString);
+
         public static string ConfigurationFilePath
         {
             get

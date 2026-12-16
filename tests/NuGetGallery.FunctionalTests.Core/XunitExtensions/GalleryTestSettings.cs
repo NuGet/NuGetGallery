@@ -36,6 +36,17 @@ namespace NuGetGallery.FunctionalTests
 
         internal Task InitializePublishingKeysAsync() => _initializePublishingKeys.Value;
 
+        internal Task InitializePublishingKeysAsync(bool readOnlyMode)
+        {
+            if (readOnlyMode)
+            {
+                ClearPublishingKeys();
+                return Task.CompletedTask;
+            }
+
+            return InitializePublishingKeysAsync();
+        }
+
         private async Task InitializePublishingKeysCoreAsync(FunctionalPublishingKeyProvider provider)
         {
             var configuration = Configuration;

@@ -17,12 +17,14 @@ namespace NuGetGallery.Areas.Admin.Services
     public class ValidationAdminService
     {
         private const int PendingValidationsBatchSize = 100;
+        private const int SelectedOperationType = 2;
         private const string ForceFailValidationReason = "Validation was force-failed via the admin panel.";
 
         private readonly IEntityRepository<PackageValidationSet> _validationSets;
         private readonly IEntityRepository<PackageValidation> _validations;
         private readonly IEntityRepository<Package> _packages;
         private readonly IEntityRepository<SymbolPackage> _symbolPackages;
+        private readonly IEntityRepository<ScanOperationState> _scanOperationStates;
         private readonly IValidationService _validationService;
         private readonly IAuditingService _auditingService;
 
@@ -31,6 +33,7 @@ namespace NuGetGallery.Areas.Admin.Services
             IEntityRepository<PackageValidation> validations,
             IEntityRepository<Package> packages,
             IEntityRepository<SymbolPackage> symbolPackages,
+            IEntityRepository<ScanOperationState> scanOperationStates,
             IValidationService validationService,
             IAuditingService auditingService)
         {
@@ -38,6 +41,7 @@ namespace NuGetGallery.Areas.Admin.Services
             _validations = validations ?? throw new ArgumentNullException(nameof(validations));
             _packages = packages ?? throw new ArgumentNullException(nameof(packages));
             _symbolPackages = symbolPackages ?? throw new ArgumentNullException(nameof(symbolPackages));
+            _scanOperationStates = scanOperationStates ?? throw new ArgumentNullException(nameof(scanOperationStates));
             _validationService = validationService ?? throw new ArgumentNullException(nameof(validationService));
             _auditingService = auditingService ?? throw new ArgumentNullException(nameof(auditingService));
         }
@@ -61,6 +65,8 @@ namespace NuGetGallery.Areas.Admin.Services
                 SearchByPackageIdAndVersion(validationSets, line);
                 SearchByPackageId(validationSets, line);
             }
+
+            AddScanStates(validationSets.Values);
 
             return validationSets
                 .Values
@@ -89,7 +95,46 @@ namespace NuGetGallery.Areas.Admin.Services
             AddPendingValidationSets(pendingValidations, pendingPackages, ValidatingType.Package);
             AddPendingValidationSets(pendingValidations, pendingSymbolPackages, ValidatingType.SymbolPackage);
 
+            AddScanStates(pendingValidations);
+
             return pendingValidations;
+        }
+
+        private void AddScanStates(IEnumerable<PackageValidationSet> validationSets)
+        {
+            var validations = validationSets
+                .Where(set => set.PackageValidations != null)
+                .SelectMany(set => set.PackageValidations)
+                .ToList();
+            var validationKeys = validations
+                .Select(validation => validation.Key)
+                .Distinct()
+                .ToList();
+
+            var latestScanStates = new Dictionary<Guid, int>();
+            foreach (var keyBatch in Batch(validationKeys, PendingValidationsBatchSize))
+            {
+                var keys = keyBatch.ToList();
+                var states = _scanOperationStates
+                    .GetAll()
+                    .Where(state => state.OperationType == SelectedOperationType && keys.Contains(state.PackageValidationKey))
+                    .OrderBy(state => state.AttemptIndex)
+                    .Select(state => new { state.PackageValidationKey, state.ScanState })
+                    .ToList();
+
+                // Ordered by attempt, so the last write per validation is the latest attempt.
+                foreach (var state in states)
+                {
+                    latestScanStates[state.PackageValidationKey] = state.ScanState;
+                }
+            }
+
+            foreach (var validation in validations)
+            {
+                validation.ScanState = latestScanStates.TryGetValue(validation.Key, out var scanState)
+                    ? scanState
+                    : (int?)null;
+            }
         }
 
         public async Task<int> RevalidatePendingAsync(ValidatingType validatingType)
