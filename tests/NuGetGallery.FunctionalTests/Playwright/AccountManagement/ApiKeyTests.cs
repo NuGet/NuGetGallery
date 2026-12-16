@@ -16,6 +16,7 @@ using NuGetGallery.FunctionalTests.Helpers;
 using Xunit;
 using Xunit.Abstractions;
 using IRequest = Microsoft.Playwright.IRequest;
+using WaitForSelectorState = Microsoft.Playwright.WaitForSelectorState;
 using WaitUntilState = Microsoft.Playwright.WaitUntilState;
 
 namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
@@ -23,6 +24,8 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
     [Collection(GalleryTestCollection.Definition)]
     public class ApiKeyTests : NuGetPageTest
     {
+        private const string PackagePushScope = "package:push";
+
         private readonly ITestOutputHelper _output;
 
         public ApiKeyTests(ITestOutputHelper output)
@@ -44,9 +47,8 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
             await LoadApiKeyPageAsync(galleryUri);
 
             var antiForgeryToken = await Page.Locator("#AntiForgeryForm input[name='__RequestVerificationToken']").InputValueAsync();
-            var generateUrl = new Uri(galleryUri, await Page.EvaluateAsync<string>("initialData.GenerateUrl"));
-            var removeUrl = new Uri(galleryUri, await Page.EvaluateAsync<string>("initialData.RemoveUrl"));
-            var pushScope = await Page.EvaluateAsync<string>("initialData.PackagePushScope");
+            var generateUrl = new Uri(galleryUri, "/account/GenerateApiKey");
+            var removeUrl = new Uri(galleryUri, "/account/RemoveCredential");
 
             using var handler = new HttpClientHandler { AllowAutoRedirect = false };
             foreach (var cookie in await Context.CookiesAsync(new[] { galleryUri.AbsoluteUri }))
@@ -68,7 +70,7 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
                     ["__RequestVerificationToken"] = antiForgeryToken,
                     ["description"] = $"FunctionalTests.V4.{Guid.NewGuid():N}",
                     ["owner"] = GalleryConfiguration.Instance.Account.Name,
-                    ["scopes"] = pushScope,
+                    ["scopes"] = PackagePushScope,
                     ["subjects"] = packageId,
                     ["expirationInDays"] = "1"
                 });
@@ -97,24 +99,28 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
             {
                 if (credentialKey > 0)
                 {
-                    using var removeContent = new FormUrlEncodedContent(new Dictionary<string, string>
-                    {
-                        ["__RequestVerificationToken"] = antiForgeryToken,
-                        ["credentialType"] = "apikey.v4",
-                        ["credentialKey"] = credentialKey.ToString(CultureInfo.InvariantCulture)
-                    });
+                    using var removeContent = CreateRemoveCredentialContent(antiForgeryToken, credentialKey);
                     using var removeResponse = await client.PostAsync(removeUrl, removeContent);
                     Assert.Equal(HttpStatusCode.OK, removeResponse.StatusCode);
 
-                    await LoadApiKeyPageAsync(galleryUri, reload: true);
-                    Assert.True(await Page.EvaluateAsync<bool>(
-                        "key => !initialData.ApiKeys.some(apiKey => apiKey.Key === key)",
-                        credentialKey), "The test API key was not removed from the account.");
+                    using var verifyRemovedContent = CreateRemoveCredentialContent(antiForgeryToken, credentialKey);
+                    using var verifyRemovedResponse = await client.PostAsync(removeUrl, verifyRemovedContent);
+                    Assert.Equal(HttpStatusCode.NotFound, verifyRemovedResponse.StatusCode);
                 }
             }
         }
 
-        private async Task LoadApiKeyPageAsync(Uri galleryUri, bool reload = false)
+        private static FormUrlEncodedContent CreateRemoveCredentialContent(string antiForgeryToken, int credentialKey)
+        {
+            return new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = antiForgeryToken,
+                ["credentialType"] = "apikey.v4",
+                ["credentialKey"] = credentialKey.ToString(CultureInfo.InvariantCulture)
+            });
+        }
+
+        private async Task LoadApiKeyPageAsync(Uri galleryUri)
         {
             var stopwatch = Stopwatch.StartNew();
             var pending = new ConcurrentDictionary<IRequest, (string Resource, long StartedAt)>();
@@ -176,23 +182,17 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
             Page.Load += OnLoad;
             try
             {
-                if (reload)
-                {
-                    await Page.ReloadAsync(new() { WaitUntil = WaitUntilState.DOMContentLoaded });
-                }
-                else
-                {
-                    await Page.GotoAsync(new Uri(galleryUri, "account/apikeys?forceApiKeys=true").AbsoluteUri,
-                        new() { WaitUntil = WaitUntilState.DOMContentLoaded });
-                }
+                await Page.GotoAsync(new Uri(galleryUri, "account/apikeys?forceApiKeys=true").AbsoluteUri,
+                    new() { WaitUntil = WaitUntilState.DOMContentLoaded });
 
-                stage = "initialData readiness";
-                await Page.WaitForFunctionAsync("() => typeof initialData !== 'undefined' && Array.isArray(initialData.ApiKeys)");
+                stage = "anti-forgery token readiness";
+                await Page.Locator("#AntiForgeryForm input[name='__RequestVerificationToken']").WaitForAsync(
+                    new() { State = WaitForSelectorState.Attached });
             }
             catch
             {
                 _output.WriteLine("API-key page {0} failed during {1} after {2} ms; DOMContentLoaded={3}; load={4}; pending={5}.",
-                    reload ? "reload" : "navigation", stage, stopwatch.ElapsedMilliseconds,
+                    "navigation", stage, stopwatch.ElapsedMilliseconds,
                     timings.TryGetValue("DOMContentLoaded", out var domReadyAt) ? $"{domReadyAt} ms" : "not observed",
                     timings.TryGetValue("load", out var loadAt) ? $"{loadAt} ms" : "not observed", pending.Count);
                 foreach (var request in pending.Values.OrderBy(request => request.StartedAt).Take(20))
