@@ -8,6 +8,28 @@
     font-weight: bold;
   }
 
+  // Azure DevOps name -> ID lookup helpers
+  .azdo-section {
+    margin-bottom: (@padding-large-vertical * 4);
+  }
+
+  .azdo-lookup {
+    // Indented on the left so the lookup reads as a sub-step of the field above,
+    // while the right edge stays aligned with the field.
+    margin-top: @padding-base-vertical;
+    margin-left: (@padding-large-horizontal * 2);
+    padding-left: @padding-large-horizontal;
+    border-left: 2px solid @gray-lighter;
+
+    .control-label {
+      font-weight: normal;
+    }
+
+    .input-group {
+      width: 100%;
+    }
+  }
+
   h2 {
     margin-top: (@padding-large-vertical * 3);
     margin-bottom: @padding-large-vertical;

@@ -1253,6 +1253,10 @@ namespace NuGetGallery
             builder.RegisterType<ValidationEntityRepository<PackageRevalidation>>()
                 .As<IEntityRepository<PackageRevalidation>>()
                 .InstancePerLifetimeScope();
+
+            builder.RegisterType<ValidationEntityRepository<ScanOperationState>>()
+                .As<IEntityRepository<ScanOperationState>>()
+                .InstancePerLifetimeScope();
         }
 
         private void RegisterAsynchronousValidation(
