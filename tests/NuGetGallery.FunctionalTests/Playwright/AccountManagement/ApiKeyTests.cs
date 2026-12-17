@@ -44,9 +44,7 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
             var galleryUri = new Uri(UrlHelper.BaseUrl);
 
             await SignInAsync();
-            await LoadApiKeyPageAsync(galleryUri);
-
-            var antiForgeryToken = await Page.Locator("#AntiForgeryForm input[name='__RequestVerificationToken']").InputValueAsync();
+            var antiForgeryToken = await LoadAntiForgeryTokenAsync(galleryUri);
             var generateUrl = new Uri(galleryUri, "/account/GenerateApiKey");
             var removeUrl = new Uri(galleryUri, "/account/RemoveCredential");
 
@@ -120,7 +118,7 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
             });
         }
 
-        private async Task LoadApiKeyPageAsync(Uri galleryUri)
+        private async Task<string> LoadAntiForgeryTokenAsync(Uri galleryUri)
         {
             var stopwatch = Stopwatch.StartNew();
             var pending = new ConcurrentDictionary<IRequest, (string Resource, long StartedAt)>();
@@ -182,16 +180,18 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
             Page.Load += OnLoad;
             try
             {
-                await Page.GotoAsync(new Uri(galleryUri, "account/apikeys?forceApiKeys=true").AbsoluteUri,
+                await Page.GotoAsync(new Uri(galleryUri, "account").AbsoluteUri,
                     new() { WaitUntil = WaitUntilState.DOMContentLoaded });
 
                 stage = "anti-forgery token readiness";
-                await Page.Locator("#AntiForgeryForm input[name='__RequestVerificationToken']").WaitForAsync(
+                var antiForgeryToken = Page.Locator("#AntiForgeryForm input[name='__RequestVerificationToken']");
+                await antiForgeryToken.WaitForAsync(
                     new() { State = WaitForSelectorState.Attached });
+                return await antiForgeryToken.InputValueAsync();
             }
             catch
             {
-                _output.WriteLine("API-key page {0} failed during {1} after {2} ms; DOMContentLoaded={3}; load={4}; pending={5}.",
+                _output.WriteLine("Account page {0} failed during {1} after {2} ms; DOMContentLoaded={3}; load={4}; pending={5}.",
                     "navigation", stage, stopwatch.ElapsedMilliseconds,
                     timings.TryGetValue("DOMContentLoaded", out var domReadyAt) ? $"{domReadyAt} ms" : "not observed",
                     timings.TryGetValue("load", out var loadAt) ? $"{loadAt} ms" : "not observed", pending.Count);
