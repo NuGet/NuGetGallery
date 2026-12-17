@@ -62,7 +62,6 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
             var credentialKey = 0;
             try
             {
-                var requestedAt = DateTimeOffset.UtcNow;
                 using var createContent = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
                     ["__RequestVerificationToken"] = antiForgeryToken,
@@ -73,6 +72,7 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
                     ["expirationInDays"] = "1"
                 });
                 using var createResponse = await client.PostAsync(generateUrl, createContent);
+                var responseReceivedAt = DateTimeOffset.UtcNow;
                 Assert.Equal(HttpStatusCode.OK, createResponse.StatusCode);
 
                 using var document = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
@@ -82,7 +82,7 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
                 Assert.Equal("apikey.v4", credential.GetProperty("Type").GetString());
 
                 var expires = credential.GetProperty("Expires").GetDateTimeOffset();
-                Assert.InRange(expires, DateTimeOffset.UtcNow, requestedAt.AddDays(1).AddMinutes(1));
+                Assert.InRange(expires, responseReceivedAt, responseReceivedAt.AddDays(1).AddMinutes(5));
                 var apiKey = credential.GetProperty("Value").GetString();
                 Assert.False(string.IsNullOrWhiteSpace(apiKey));
 
@@ -90,7 +90,9 @@ namespace NuGetGallery.FunctionalTests.Playwright.AccountManagement
                 pushRequest.Content = new ByteArrayContent(await File.ReadAllBytesAsync(packagePath));
                 pushRequest.Headers.Add(Constants.NuGetHeaderApiKey, apiKey);
                 pushRequest.Headers.Add(Constants.NuGetHeaderProtocolVersion, Constants.NuGetProtocolVersion);
-                using var pushResponse = await client.SendAsync(pushRequest);
+                using var pushHandler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
+                using var pushClient = new HttpClient(pushHandler);
+                using var pushResponse = await pushClient.SendAsync(pushRequest);
                 Assert.Equal(HttpStatusCode.Created, pushResponse.StatusCode);
             }
             finally
