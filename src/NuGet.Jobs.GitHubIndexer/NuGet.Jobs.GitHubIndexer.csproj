@@ -17,6 +17,13 @@
     <PackageReference Include="NuGet.StrongName.Octokit" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Avoids NU1605 downgrades from NuGet.StrongName.Octokit when restore does not prune framework packages (nuget.exe). -->
+    <PackageReference Include="Microsoft.Win32.Primitives" NoWarn="NU1510" />
+    <PackageReference Include="System.Collections" NoWarn="NU1510" />
+    <PackageReference Include="System.IO.FileSystem" NoWarn="NU1510" />
+    <PackageReference Include="System.Net.Primitives" NoWarn="NU1510" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\NuGet.Jobs.Common\NuGet.Jobs.Common.csproj" />
   </ItemGroup>
 </Project>
