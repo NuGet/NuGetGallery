@@ -134,6 +134,7 @@ Invoke-BuildStep 'Creating job packages from gallery solution' { `
 
 Invoke-BuildStep 'Creating job packages from jobs solution' {
         $JobsNuspecProjects =
+            "src\AccountDeleter\Gallery.AccountDeleter.nuspec",
             "src\ArchivePackages\ArchivePackages.nuspec",
             "src\CopyAzureContainer\CopyAzureContainer.nuspec",
             "src\Gallery.CredentialExpiration\Gallery.CredentialExpiration.nuspec",
