@@ -125,12 +125,14 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.ApplicationInsights" />
-    <PackageReference Include="Microsoft.Identity.Web" />
     <PackageReference Include="Microsoft.Security.Utilities.Core" />
     <PackageReference Include="Microsoft.Bcl.Memory" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <!-- Only used by federated credential validation, which is not compiled for netstandard2.1. On .NET it requires the
+         ASP.NET Core shared framework, which jobs that consume netstandard2.1 must not depend on. -->
+    <PackageReference Include="Microsoft.Identity.Web" />
     <PackageReference Include="System.Text.Json" />
     <PackageReference Include="Microsoft.AspNet.Mvc" />
     <PackageReference Include="Microsoft.AspNetCore.Cryptography.KeyDerivation" />
