@@ -145,7 +145,8 @@ namespace NuGetGallery.Areas.Admin.Controllers
         private static ValidationAdminService CreateValidationAdminService(
             Mock<IEntityRepository<PackageValidationSet>> validationSets = null,
             Mock<IEntityRepository<Package>> packages = null,
-            Mock<IEntityRepository<SymbolPackage>> symbolPackages = null)
+            Mock<IEntityRepository<SymbolPackage>> symbolPackages = null,
+            Mock<IEntityRepository<ScanOperationState>> scanOperationStates = null)
         {
             if (validationSets == null)
             {
@@ -171,11 +172,20 @@ namespace NuGetGallery.Areas.Admin.Controllers
                     .Returns(() => Enumerable.Empty<SymbolPackage>().AsQueryable());
             }
 
+            if (scanOperationStates == null)
+            {
+                scanOperationStates = new Mock<IEntityRepository<ScanOperationState>>();
+                scanOperationStates
+                    .Setup(x => x.GetAll())
+                    .Returns(() => Enumerable.Empty<ScanOperationState>().AsQueryable());
+            }
+
             return new ValidationAdminService(
                 validationSets.Object,
                 new Mock<IEntityRepository<PackageValidation>>().Object,
                 packages.Object,
                 symbolPackages.Object,
+                scanOperationStates.Object,
                 new Mock<IValidationService>().Object,
                 new Mock<IAuditingService>().Object);
         }
@@ -1868,7 +1878,18 @@ namespace NuGetGallery.Areas.Admin.Controllers
                     .Setup(x => x.GetAll())
                     .Returns(() => new[] { validationSet }.AsQueryable());
 
-                var service = CreateValidationAdminService(validationSets, packages);
+                var validationKey = Guid.Parse("22222222-2222-2222-2222-222222222222");
+                var scanOperationStates = new Mock<IEntityRepository<ScanOperationState>>();
+                scanOperationStates
+                    .Setup(x => x.GetAll())
+                    .Returns(() => new[]
+                    {
+                        new ScanOperationState { PackageValidationKey = validationKey, OperationType = 2, AttemptIndex = 0, ScanState = 4 },
+                        new ScanOperationState { PackageValidationKey = validationKey, OperationType = 2, AttemptIndex = 1, ScanState = 5 },
+                        new ScanOperationState { PackageValidationKey = validationKey, OperationType = 3, AttemptIndex = 1, ScanState = 2 },
+                    }.AsQueryable());
+
+                var service = CreateValidationAdminService(validationSets, packages, scanOperationStates: scanOperationStates);
                 var controller = CreateController(validationAdminService: service);
 
                 // Act
@@ -1900,6 +1921,7 @@ namespace NuGetGallery.Areas.Admin.Controllers
                 Assert.Equal("Incomplete", step.Status);
                 Assert.Equal("2026-01-01T00:00:00.0000000Z", step.Started);
                 Assert.Equal("2026-01-01T00:00:00.0000000Z", step.ValidationStatusTimestamp);
+                Assert.Equal(5, step.ScanState);
             }
 
             [Fact]
@@ -1960,6 +1982,7 @@ namespace NuGetGallery.Areas.Admin.Controllers
                 // Newest set should be first (ordered by Created descending)
                 Assert.Equal(101, response.Results[0].ValidationSets[0].Key);
                 Assert.Equal(100, response.Results[0].ValidationSets[1].Key);
+                Assert.All(response.Results[0].ValidationSets, set => Assert.Empty(set.Validations));
             }
 
             [Fact]

@@ -1,6 +1,8 @@
 // Copyright (c) .NET Foundation. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
+using System;
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace NuGetGallery.Services.Authentication
@@ -14,7 +16,7 @@ namespace NuGetGallery.Services.Authentication
         public string OrganizationId
         {
             get => _organizationId;
-            set => _organizationId = value?.Trim() ?? string.Empty;
+            set => _organizationId = NormalizeOrganizationId(value);
         }
 
         [JsonPropertyName("pipelineId")]
@@ -24,21 +26,38 @@ namespace NuGetGallery.Services.Authentication
             set => _pipelineId = value?.Trim() ?? string.Empty;
         }
 
+        /// <summary>
+        /// Token claims are compared ordinally against the stored value, and Azure DevOps issues the
+        /// organization ID in lowercase "D" format. Normalize valid GUIDs to that form so that an
+        /// uppercase (but otherwise correct) GUID still matches. Invalid values are kept as entered
+        /// (trimmed) so validation can report them.
+        /// </summary>
+        private static string NormalizeOrganizationId(string value)
+        {
+            var trimmed = value?.Trim() ?? string.Empty;
+            return Guid.TryParseExact(trimmed, "D", out var guid)
+                ? guid.ToString("D")
+                : trimmed;
+        }
+
         public bool IsValid(out string error)
         {
             error = "";
 
-            if (string.IsNullOrEmpty(OrganizationId) && string.IsNullOrEmpty(PipelineId))
+            var isValidOrganizationId = Guid.TryParse(OrganizationId, out _);
+            var isValidPipelineId = int.TryParse(PipelineId, NumberStyles.None, CultureInfo.InvariantCulture, out var pipelineId)
+                && pipelineId > 0;
+            if (!isValidOrganizationId && !isValidPipelineId)
             {
-                error = "The organization ID and pipeline ID are empty.";
+                error = "The organization ID and pipeline ID are invalid.";
             }
-            else if (string.IsNullOrEmpty(OrganizationId))
+            else if (!isValidOrganizationId)
             {
-                error = "The organization ID is empty.";
+                error = "The organization ID is invalid.";
             }
-            else if (string.IsNullOrEmpty(PipelineId))
+            else if (!isValidPipelineId)
             {
-                error = "The pipeline ID is empty.";
+                error = "The pipeline ID is invalid.";
             }
 
             return string.IsNullOrEmpty(error);
