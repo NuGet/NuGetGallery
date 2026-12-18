@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
 using System;
-using System.Linq;
+using System.IO;
 using System.Net;
 using System.Reflection;
 using Microsoft.Extensions.Configuration;
@@ -36,6 +36,10 @@ namespace NuGetGallery.FunctionalTests
         public AccountConfiguration Account { get; set; }
         public OrganizationConfiguration AdminOrganization { get; set; }
         public OrganizationConfiguration CollaboratorOrganization { get; set; }
+        public AccountConfiguration OrganizationAdminAccount { get; set; }
+        public OrganizationConfiguration StagingQuotaOrganization { get; set; }
+        public OrganizationConfiguration StagingRestrictedOrganization { get; set; }
+        public string StagingDatabaseConnectionString { get; set; }
         public BrandingConfiguration Branding { get; set; }
         public bool TyposquattingCheckAndBlockUsers { get; set; }
         public bool HasSearchService { get; set; } = true;
@@ -43,6 +47,7 @@ namespace NuGetGallery.FunctionalTests
         public bool HasManyVersions { get; set; } = true;
 
         public AdminApiConfiguration AdminApi { get; set; }
+        public TrustedPublishingSettings TrustedPublishing { get; set; }
 
         public static GalleryConfiguration Initialize(string configurationFilePath)
         {
@@ -111,12 +116,16 @@ namespace NuGetGallery.FunctionalTests
             public string ApiKeyPush { get; set; }
             public string ApiKeyPushVersion { get; set; }
             public string ApiKeyUnlist { get; set; }
+
+            public string ApiKeyStagePattern { get; set; }
         }
 
         public class OrganizationConfiguration
         {
             public string Name { get; set; }
             public string ApiKey { get; set; }
+
+            public string ApiKeyStage { get; set; }
         }
 
         public class BrandingConfiguration

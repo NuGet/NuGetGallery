@@ -29,11 +29,6 @@ namespace NuGetGallery.FunctionalTests.PackageCreation
         [Description("Pushes many packages of the same ID and version. Verifies exactly one push succeeds and the rest fail with a conflict.")]
         [Priority(1)]
         [Category("AppServiceTests")]
-        // This test fires 16 concurrent push requests per version (10 versions sequentially)
-        // using an async gate to maximize race conditions. Versions are pushed sequentially
-        // because .NET 10's SocketsHttpHandler allows unlimited concurrent connections per
-        // server (unlike .NET Framework's ServicePointManager.DefaultConnectionLimit of 2),
-        // and 160 simultaneous pushes can overwhelm the gallery.
         public async Task DuplicatePushesAreRejectedAndNotDeleted()
         {
             // Arrange
@@ -44,6 +39,10 @@ namespace NuGetGallery.FunctionalTests.PackageCreation
             {
                 await PushDuplicates(packageId, $"1.0.{duplicateTaskIndex}", duplicateTaskIndex == 0);
             }
+
+            var verificationTasks = Enumerable.Range(0, pushVersionCount)
+                .Select(versionIndex => VerifyPackageAsync(packageId, $"1.0.{versionIndex}"));
+            await Task.WhenAll(verificationTasks);
         }
 
         private async Task PushDuplicates(string packageId, string packageVersion, bool isFirstTask)
@@ -90,7 +89,13 @@ namespace NuGetGallery.FunctionalTests.PackageCreation
 
                 Assert.Single(statusCodes, x => x == HttpStatusCode.Created);
                 Assert.Equal(TaskCount - 1, statusCodes.Count(x => x == HttpStatusCode.Conflict));
+            }
+        }
 
+        private async Task VerifyPackageAsync(string packageId, string packageVersion)
+        {
+            using (var client = new HttpClient())
+            {
                 //Wait for the packages to be available in V2(due to async validation)
                 await _clientSdkHelper.VerifyPackageExistsInV2Async(packageId, packageVersion);
 

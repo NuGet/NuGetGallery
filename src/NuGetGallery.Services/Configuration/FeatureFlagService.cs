@@ -73,9 +73,11 @@ namespace NuGetGallery
         private const string EnableApiKeyV5ForOIDCFeatureName = GalleryPrefix + "EnableApiKeyV5ForOIDC";
         private const string ReducedVersionLists = GalleryPrefix + "ReducedVersionLists";
         private const string AdminApiSoftDeleteFeatureName = GalleryPrefix + "AdminApiSoftDelete";
+        private const string PackageStagingFlightName = GalleryPrefix + "PackageStaging";
         private const string AllowInvalidPackageIdForAllPackages = GalleryPrefix + "AllowInvalidPackageIdForAllPackages";
         private const string AllowInvalidPackageIdForExistingPackages = GalleryPrefix + "AllowInvalidPackageIdForExistingPackages";
         private const string RestrictApiKeyExpirationFeatureName = GalleryPrefix + "RestrictApiKeyExpiration";
+        private const string AzureDevOpsCredentialsFeatureName = GalleryPrefix + "AzureDevOpsCredentials";
 
         private const string ODataV1GetAllNonHijackedFeatureName = GalleryPrefix + "ODataV1GetAllNonHijacked";
         private const string ODataV1GetAllCountNonHijackedFeatureName = GalleryPrefix + "ODataV1GetAllCountNonHijacked";
@@ -103,6 +105,11 @@ namespace NuGetGallery
         public bool IsAlternateStatisticsSourceEnabled()
         {
             return _client.IsEnabled(AlternateStatisticsSourceFeatureName, defaultValue: false);
+        }
+
+        public bool IsPackageStagingEnabled(User user)
+        {
+            return _client.IsEnabled(PackageStagingFlightName, user, defaultValue: false);
         }
 
         public bool IsAsyncAccountDeleteEnabled()
@@ -494,6 +501,11 @@ namespace NuGetGallery
         public bool IsApiKeyExpirationRestricted()
         {
             return _client.IsEnabled(RestrictApiKeyExpirationFeatureName, defaultValue: false);
+        }
+
+        public bool CanUseAzureDevOpsCredentials(User user)
+        {
+            return _client.IsEnabled(AzureDevOpsCredentialsFeatureName, user, defaultValue: false);
         }
     }
 }

@@ -11,6 +11,7 @@
 
     const GitHubActionsPublisherName = "GitHubActions"; // must match the PublisherType in GitHubPolicyDetailsViewModel.cs
     const GitLabPublisherName = "GitLab"; // must match the PublisherType in GitLabPolicyDetailsViewModel.cs
+    const AzureDevOpsPublisherName = "AzureDevOps"; // must match the PublisherType in AzureDevOpsPolicyDetailsViewModel.cs
 
 
     ko.bindingHandlers.trimmedValue = {
@@ -394,10 +395,77 @@
             return JSON.stringify(gitLabData);
         };
 
+        // ===== Azure DevOps provider details =====
+        var _azureDevOpsDetails = {};
+        _azureDevOpsDetails.Initialize = function (self) {
+            self.azureDevOps = {
+                OrganizationId: ko.observable(),
+                PendingOrganizationId: ko.observable(),
+                OrganizationIdUid: computedUid(self, "azdo-organization-id"),
+
+                PipelineId: ko.observable(),
+                PendingPipelineId: ko.observable(),
+                PipelineIdUid: computedUid(self, "azdo-pipeline-id"),
+
+                // Organization name -> ID lookup.
+                LookupOrganizationName: ko.observable(''),
+                LookupOrganizationNameUid: computedUid(self, "azdo-lookup-organization-name"),
+                LookupOrganizationIdPending: ko.observable(false),
+                LookupOrganizationIdMessage: ko.observable(''),
+            };
+
+            const azureDevOps = self.azureDevOps;
+
+            azureDevOps.LookupOrganizationId = function () {
+                // TODO: resolve the organization name to its GUID via a server-side endpoint, then:
+                //   azureDevOps.PendingOrganizationId(resolvedGuid);
+                azureDevOps.LookupOrganizationIdMessage('Organization lookup is not available yet.');
+            };
+        };
+
+        _azureDevOpsDetails.Update = function (self, data) {
+            const details = data.PublisherName !== AzureDevOpsPublisherName ? {} : data.PolicyDetails || {};
+            self.azureDevOps.OrganizationId(details.OrganizationId || '');
+            self.azureDevOps.PendingOrganizationId(details.OrganizationId || '');
+            self.azureDevOps.PipelineId(details.PipelineId || '');
+            self.azureDevOps.PendingPipelineId(details.PipelineId || '');
+        };
+
+        _azureDevOpsDetails.CancelEdit = function (self) {
+            self.azureDevOps.PendingOrganizationId(self.azureDevOps.OrganizationId());
+            self.azureDevOps.PendingPipelineId(self.azureDevOps.PipelineId());
+        };
+
+        _azureDevOpsDetails.AttachExtensions = function (self, validator) {
+            validator.submitted[self.azureDevOps.OrganizationIdUid()] = null;
+            validator.submitted[self.azureDevOps.PipelineIdUid()] = null;
+        };
+
+        const GuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+        const PipelineIdRegex = /^[1-9][0-9]*$/;
+
+        _azureDevOpsDetails.Valid = function (self) {
+            const organizationId = self.azureDevOps.PendingOrganizationId();
+            const pipelineId = self.azureDevOps.PendingPipelineId();
+            return organizationId && GuidRegex.test(organizationId) &&
+                   pipelineId && PipelineIdRegex.test(pipelineId);
+        };
+
+        _azureDevOpsDetails.CreatePendingCriteria = function (self) {
+            // MUST MATCH AzureDevOpsPolicyDetailsViewModel.FromViewJson.
+            return JSON.stringify({
+                OrganizationId: self.azureDevOps.PendingOrganizationId() || '',
+                PipelineId: self.azureDevOps.PendingPipelineId() || ''
+            });
+        };
+
         // ===== Helper to get the current provider details handler =====
         function _getProviderDetails(self) {
             if (self.SelectedProvider() === GitLabPublisherName) {
                 return _gitLabDetails;
+            }
+            if (self.SelectedProvider() === AzureDevOpsPublisherName) {
+                return _azureDevOpsDetails;
             }
             return _gitHubDetails;
         }
@@ -406,12 +474,18 @@
             if (self.PublisherName() === GitLabPublisherName) {
                 return self.gitLab.EnabledDaysLeft();
             }
+            if (self.PublisherName() === AzureDevOpsPublisherName) {
+                return 1;
+            }
             return self.gitHub.EnabledDaysLeft();
         }
 
         function _getIsPermanentlyEnabled(self) {
             if (self.PublisherName() === GitLabPublisherName) {
                 return self.gitLab.IsPermanentlyEnabled();
+            }
+            if (self.PublisherName() === AzureDevOpsPublisherName) {
+                return true;
             }
             return self.gitHub.IsPermanentlyEnabled();
         }
@@ -432,6 +506,7 @@
             this.PushScopeChecked = ko.observable(false);
             this.PushScope = ko.observable(initialData.PackagePushScope);
             this.UnlistScopeChecked = ko.observable(false);
+            this.StageScopeChecked = ko.observable(false);
             this.PendingPolicyScopes = ko.pureComputed(function () {
                 let scopes = [];
                 if (self.PushScopeChecked() && self.PushScope()) {
@@ -440,6 +515,10 @@
 
                 if (self.UnlistScopeChecked()) {
                     scopes.push(initialData.PackageUnlistScope);
+                }
+
+                if (self.StageScopeChecked()) {
+                    scopes.push(initialData.PackageStageScope);
                 }
 
                 return scopes;
@@ -467,12 +546,16 @@
                 { label: 'GitHub Actions', value: GitHubActionsPublisherName },
                 { label: 'GitLab CI/CD', value: GitLabPublisherName }
             ];
+            if (initialData.IsAzureDevOpsEnabled) {
+                this.AvailableProviders.push({ label: 'Azure DevOps', value: AzureDevOpsPublisherName });
+            }
             this.SelectedProvider = ko.observable(GitHubActionsPublisherName);
             this.ProviderUid = computedUid(self, "provider");
 
             // Provider specific properties
             _gitHubDetails.Initialize(this);
             _gitLabDetails.Initialize(this);
+            _azureDevOpsDetails.Initialize(this);
 
             this._UpdateData = function (data) {
                 this.Key(data.Key || 0);
@@ -487,6 +570,8 @@
                 // Set provider from existing data
                 if (data.PublisherName === GitLabPublisherName) {
                     this.SelectedProvider(GitLabPublisherName);
+                } else if (data.PublisherName === AzureDevOpsPublisherName) {
+                    this.SelectedProvider(AzureDevOpsPublisherName);
                 } else {
                     this.SelectedProvider(GitHubActionsPublisherName);
                 }
@@ -508,6 +593,7 @@
                 // Provider specific properties
                 _gitHubDetails.Update(this, data);
                 _gitLabDetails.Update(this, data);
+                _azureDevOpsDetails.Update(this, data);
             };
 
             this.PackageOwners = packageOwners;
@@ -533,6 +619,9 @@
                 function isUnlistSelected() {
                     return self.UnlistScopeChecked();
                 };
+                function isStageSelected() {
+                    return self.StageScopeChecked();
+                };
 
                 // If either push new or push existing is selected and that action is not allowed on behalf of the new owner,
                 // swap the scope to the other push action if it is allowed or deselect it.
@@ -547,14 +636,21 @@
                     self.UnlistScopeChecked(false);
                 }
 
+                // If stage is selected and that action is not allowed on behalf of the new owner, deselect it.
+                if (!newPackageOwner.CanStage && isStageSelected()) {
+                    self.StageScopeChecked(false);
+                }
+
                 // If after this process, no actions are selected, select one that is allowed.
-                if (!isPushNewSelected() && !isPushExistingSelected() && !isUnlistSelected()) {
+                if (!isPushNewSelected() && !isPushExistingSelected() && !isUnlistSelected() && !isStageSelected()) {
                     if (newPackageOwner.CanPushNew) {
                         self.PushScope(initialData.PackagePushScope);
                     } else if (newPackageOwner.CanPushExisting) {
                         self.PushScope(initialData.PackagePushVersionScope);
                     } else if (newPackageOwner.CanUnlist) {
                         self.UnlistScopeChecked(true);
+                    } else if (newPackageOwner.CanStage) {
+                        self.StageScopeChecked(true);
                     }
                 }
 
@@ -578,6 +674,10 @@
                 return self.PackageOwner() && self.PackageOwner().CanUnlist;
             }, this);
 
+            this.StageEnabled = ko.pureComputed(function () {
+                return self.PackageOwner() && self.PackageOwner().CanStage;
+            }, this);
+
             this.IsOwnerValid = ko.observable(null);
             this.PendingCreateOrEdit = ko.observable(false);
             this.JustCreated = ko.observable(false);
@@ -594,6 +694,7 @@
             this.PackagePushScopeUid = computedUid(self, "package-push-scope");
             this.PackagePushVersionScopeUid = computedUid(self, "package-push-version-scope");
             this.UnlistScopeCheckedUid = computedUid(self, "unlist-scope-checked");
+            this.StageScopeCheckedUid = computedUid(self, "stage-scope-checked");
             this.ScopeSubjectsInputUid = computedUid(self, "scope-subjects-input");
             this.IconUrl = ko.pureComputed(function () {
                 if (!this.IsOwnerValid() || _getEnabledDaysLeft(this) <= 0) {
@@ -641,8 +742,16 @@
             };
 
             this.AttachExtensions = function () {
-                // Enable form validation.
+                // Enable form validation. Tear down any previous validator (including its event handlers)
+                // so that fields rendered later (e.g. after switching the CI/CD provider) get their
+                // validation attributes applied without accumulating handlers on every re-attach.
                 var $form = $("#" + self.FormUid());
+                var existingValidator = $form.data("validator");
+                if (existingValidator) {
+                    existingValidator.destroy();
+                }
+                $form.off(".unobtrusiveValidation");
+                $form.removeData("unobtrusiveValidation");
                 $.validator.unobtrusive.parse($form);
                 var $validator = $form.validate();
 
@@ -654,6 +763,16 @@
                 var provider = _getProviderDetails(self);
                 provider.AttachExtensions(self, $validator);
             }
+
+            // Provider-specific fields are rendered by a knockout "if" binding, so re-attach validation
+            // once the newly selected provider's inputs are in the DOM.
+            this.SelectedProvider.subscribe(function () {
+                setTimeout(function () {
+                    if ($("#" + self.FormUid()).length) {
+                        self.AttachExtensions();
+                    }
+                }, 0);
+            });
 
             this.Valid = function () {
                 // Execute form validation.
@@ -686,8 +805,9 @@
 
                 _gitHubDetails.CancelEdit(self);
                 _gitLabDetails.CancelEdit(self);
+                _azureDevOpsDetails.CancelEdit(self);
 
-                // Reset PackageOwner to null for new items, or to the current Owner for existing items
+                // Reset PackageOwner
                 if (!self.Key()) {
                     self.PackageOwner(null);
                 }

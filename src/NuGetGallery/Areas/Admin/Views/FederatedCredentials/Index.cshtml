@@ -133,6 +133,7 @@
                                 <td>@RenderUsername(policy.PackageOwner)</td>
                                 <td>@{if (policy.Type == FederatedCredentialType.EntraIdServicePrincipal) { <code>EntraId</code> }
                                       else if (policy.Type == FederatedCredentialType.GitHubActions) { <code>GitHubActions</code> }
+                                      else if (policy.Type == FederatedCredentialType.AzureDevOps) { <code>AzureDevOps</code> }
                                       else { <code>Unknown</code> }
                                     }
                                 </td>
@@ -268,6 +269,14 @@
                             </label>
                         </div>
                     </li>
+                    <li>
+                        <div class="row-checkbox-label">
+                            <label class="brand-checkbox">
+                                <input type="checkbox" data-bind="checked: StageScopeChecked" />
+                                <span>@NuGetScopes.Describe(NuGetScopes.PackageStage, isDeprecateApiEnabled: true)</span>
+                            </label>
+                        </div>
+                    </li>
                     @Html.ShowValidationMessagesFor(m => m.AddPolicy.PolicyScopes)
                 </ul>
             </div>
@@ -340,7 +349,6 @@
     </p>
 </section>
 
-
 @section BottomScripts {
     <script type="text/javascript">
         function setPolicyCriteriaTemplate(replace) {
@@ -354,6 +362,11 @@
                     policyCriteria =
                         JSON.stringify(
                             { owner: 'contoso', ownerId: '123456 (optional)', repository: 'contoso-sdk', repositoryId: '123456 (optional)', workflow: 'release.yml', environment: 'deployment (optional)' });
+                    break;
+                case '@(FederatedCredentialType.AzureDevOps)':
+                    policyCriteria =
+                        JSON.stringify(
+                            { organizationId: 'organization ID', pipelineId: 'pipeline ID' });
                     break;
                 default:
                     policyCriteria = "{}"
@@ -378,6 +391,7 @@
                 this.PushScopeChecked = ko.observable(false);
                 this.PushScope = ko.observable('@NuGetScopes.PackagePush');
                 this.UnlistScopeChecked = ko.observable(false);
+                this.StageScopeChecked = ko.observable(false);
                 this.PolicyScopes = ko.pureComputed(function () {
                     const scopes = [];
                     if (self.PushScopeChecked() && self.PushScope()) {
@@ -386,6 +400,10 @@
 
                     if (self.UnlistScopeChecked()) {
                         scopes.push('@NuGetScopes.PackageUnlist');
+                    }
+
+                    if (self.StageScopeChecked()) {
+                        scopes.push('@NuGetScopes.PackageStage');
                     }
 
                     return scopes.join();
