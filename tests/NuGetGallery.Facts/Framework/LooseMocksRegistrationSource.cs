@@ -8,6 +8,7 @@ using System.Reflection;
 using Autofac;
 using Autofac.Builder;
 using Autofac.Core;
+using Castle.DynamicProxy;
 using Moq;
 
 namespace NuGetGallery.Framework
@@ -30,10 +31,10 @@ namespace NuGetGallery.Framework
             _createWithArgsMethod = repository.GetType().GetMethod("Create", new [] { typeof(object[]) });
         }
 
-        public IEnumerable<IComponentRegistration> RegistrationsFor(Service service, Func<Service, IEnumerable<IComponentRegistration>> registrationAccessor)
+        public IEnumerable<IComponentRegistration> RegistrationsFor(Service service, Func<Service, IEnumerable<ServiceRegistration>> registrationAccessor)
         {
             var swt = service as IServiceWithType;
-            if (swt == null)
+            if (swt == null || !ProxyUtil.IsAccessible(swt.ServiceType))
             {
                 yield break;
             }
@@ -69,9 +70,20 @@ namespace NuGetGallery.Framework
                 var createMethod = _createMethod.MakeGenericMethod(swt.ServiceType);
                 var mock = ((Mock)createMethod.Invoke(_repository, null));
                 return mock.Object;
-            }).As(swt.ServiceType).SingleInstance().CreateRegistration();
+            }).As(swt.ServiceType);
 
-            yield return reg;
+            // Interface mocks keep their setups across overrides; class proxies must resolve
+            // constructor dependencies from the scope that contains the overrides.
+            if (swt.ServiceType.IsInterface)
+            {
+                reg.SingleInstance();
+            }
+            else
+            {
+                reg.InstancePerLifetimeScope();
+            }
+
+            yield return reg.CreateRegistration();
         }
 
         public bool IsAdapterForIndividualComponents

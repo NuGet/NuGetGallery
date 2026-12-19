@@ -10,12 +10,12 @@
     <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="13.5.3" />
     <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="13.5.3" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="13.5.3" />
-    <PackageVersion Include="Autofac.Extensions.DependencyInjection" Version="4.4.0" />
-    <PackageVersion Include="Autofac.Mvc5.Owin" Version="4.0.1" />
-    <PackageVersion Include="Autofac.Mvc5" Version="4.0.2" />
-    <PackageVersion Include="Autofac.Owin" Version="4.2.0" />
-    <PackageVersion Include="Autofac.WebApi2" Version="4.1.0" />
-    <PackageVersion Include="Autofac" Version="4.9.1" />
+    <PackageVersion Include="Autofac.Extensions.DependencyInjection" Version="9.0.0" />
+    <PackageVersion Include="Autofac.Mvc5.Owin" Version="6.1.0" />
+    <PackageVersion Include="Autofac.Mvc5" Version="6.1.0" />
+    <PackageVersion Include="Autofac.Owin" Version="7.1.0" />
+    <PackageVersion Include="Autofac.WebApi2" Version="6.1.1" />
+    <PackageVersion Include="Autofac" Version="8.4.0" />
     <PackageVersion Include="Azure.Core" Version="1.50.0" />
     <PackageVersion Include="Azure.Data.Tables" Version="12.8.3" />
     <PackageVersion Include="Azure.Identity" Version="1.17.1" />

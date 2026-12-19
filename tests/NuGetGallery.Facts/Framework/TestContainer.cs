@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
 using System;
+using System.Collections.Generic;
 using System.Web;
 using System.Web.Mvc;
 using System.Web.Routing;
@@ -14,25 +15,21 @@ namespace NuGetGallery.Framework
 {
     public class TestContainer : IDisposable
     {
-        public IContainer Container { get; private set; }
+        private readonly Stack<ILifetimeScope> _scopes = new Stack<ILifetimeScope>();
+
+        public ILifetimeScope Container { get; private set; }
 
         public TestContainer() : this(UnitTestBindings.CreateContainer(autoMock: true)) { }
 
         protected TestContainer(IContainer container)
         {
-            // Initialize the container
             Container = container;
+            _scopes.Push(container);
         }
 
         protected TController GetController<TController>()
             where TController : Controller
         {
-            if (!Container.IsRegistered(typeof(TController)))
-            {
-                var updater = new ContainerBuilder();
-                updater.RegisterType<TController>().PropertiesAutowired().AsSelf();
-            }
-
             var c = Container.Resolve<TController>();
 
             Container.InjectMockProperties(Mock.Get(c));
@@ -61,9 +58,6 @@ namespace NuGetGallery.Framework
 
         protected TService GetService<TService>()
         {
-            var updater = new ContainerBuilder();
-            updater.RegisterType<TService>().AsImplementedInterfaces().AsSelf();
-
             return Get<TService>();
         }
 
@@ -76,24 +70,14 @@ namespace NuGetGallery.Framework
                 fakeContext = new FakeEntitiesContext();
             }
 
-            var updater = new ContainerBuilder();
-            updater.RegisterInstance(fakeContext).As<IEntitiesContext>();
-
-            updater.RegisterInstance(new EntityRepository<Package>(fakeContext))
-                .As<IEntityRepository<Package>>();
-
-            updater.RegisterInstance(new EntityRepository<PackageOwnerRequest>(fakeContext))
-                .As<IEntityRepository<PackageOwnerRequest>>();
-
-            updater.RegisterInstance(new EntityRepository<PackageRegistration>(fakeContext))
-                .As<IEntityRepository<PackageRegistration>>();
-
-            updater.RegisterInstance(new EntityRepository<PackageRename>(fakeContext))
-                .As<IEntityRepository<PackageRename>>();
-
-#pragma warning disable CS0618 // Type or member is obsolete
-            updater.Update(Container);
-#pragma warning restore CS0618 // Type or member is obsolete
+            AddOverrides(builder =>
+            {
+                builder.RegisterInstance(fakeContext).As<IEntitiesContext>();
+                builder.RegisterInstance(new EntityRepository<Package>(fakeContext)).As<IEntityRepository<Package>>();
+                builder.RegisterInstance(new EntityRepository<PackageOwnerRequest>(fakeContext)).As<IEntityRepository<PackageOwnerRequest>>();
+                builder.RegisterInstance(new EntityRepository<PackageRegistration>(fakeContext)).As<IEntityRepository<PackageRegistration>>();
+                builder.RegisterInstance(new EntityRepository<PackageRename>(fakeContext)).As<IEntityRepository<PackageRename>>();
+            });
 
             return fakeContext;
         }
@@ -127,22 +111,28 @@ namespace NuGetGallery.Framework
             {
                 var mockInstance = (new Mock<T>() { CallBase = true }).Object;
 
-                var updater = new ContainerBuilder();
-                updater.RegisterInstance(mockInstance).As<T>();
-#pragma warning disable CS0618 // Type or member is obsolete
-                updater.Update(Container);
-#pragma warning restore CS0618 // Type or member is obsolete
+                AddOverrides(builder => builder.RegisterInstance(mockInstance).As<T>());
             }
 
             T instance = Container.Resolve<T>();
             return Mock.Get(instance);
         }
 
+        private void AddOverrides(Action<ContainerBuilder> configure)
+        {
+            Container = Container.BeginLifetimeScope(configure);
+            _scopes.Push(Container);
+        }
+
         protected virtual void Dispose(bool disposing)
         {
-            if (Container != null)
+            if (disposing)
             {
-                Container.Dispose();
+                while (_scopes.Count > 0)
+                {
+                    _scopes.Pop().Dispose();
+                }
+
                 Container = null;
             }
         }

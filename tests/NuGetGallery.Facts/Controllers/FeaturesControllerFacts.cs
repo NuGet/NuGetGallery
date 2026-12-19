@@ -734,14 +734,15 @@ namespace NuGetGallery.Controllers
                 bool hasLastUpdated,
                 IModifyFeatureFlagsViewModel model)
             {
-                var modelState = GetController<FeaturesController>().ModelState;
-                modelState.AddModelError("key1", "error1");
-                modelState.AddModelError("key2", "error2");
-
                 return AssertFailure(
                     hasLastUpdated,
                     model,
-                    "The model submitted was invalid: error1 error2");
+                    "The model submitted was invalid: error1 error2",
+                    controller =>
+                    {
+                        controller.ModelState.AddModelError("key1", "error1");
+                        controller.ModelState.AddModelError("key2", "error2");
+                    });
             }
 
             [Theory]
@@ -750,13 +751,11 @@ namespace NuGetGallery.Controllers
                 bool hasLastUpdated,
                 IModifyFeatureFlagsViewModel model)
             {
-                var modelState = GetController<FeaturesController>().ModelState;
-                modelState.AddModelError("key", string.Empty);
-
                 return AssertFailure(
                     hasLastUpdated,
                     model,
-                    "The model submitted was invalid.");
+                    "The model submitted was invalid.",
+                    controller => controller.ModelState.AddModelError("key", string.Empty));
             }
 
             protected string GetTryAddExistingErrorMessage(IModifyFeatureFlagsViewModel model) =>
@@ -771,12 +770,14 @@ namespace NuGetGallery.Controllers
             protected async Task AssertFailure(
                 bool hasLastUpdated,
                 IModifyFeatureFlagsViewModel model,
-                string expectedMessage)
+                string expectedMessage,
+                Action<FeaturesController> configureController = null)
             {
                 // Arrange
                 SetupGetModel(hasLastUpdated);
 
                 var controller = GetController<FeaturesController>();
+                configureController?.Invoke(controller);
 
                 // Act
                 var result = await InvokeAsync(controller, model);
