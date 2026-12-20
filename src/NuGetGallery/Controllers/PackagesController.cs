@@ -62,6 +62,17 @@ namespace NuGetGallery
         /// </summary>
         private static readonly TimeSpan IsIndexedCheckUntil = TimeSpan.FromDays(1);
 
+        /// <summary>
+        /// The window, in days, of the per-package recent-popularity report. The report has no date dimension,
+        /// so this must match dbo.DownloadReportRecentPopularityDetailByPackage in Stats.Warehouse.
+        /// </summary>
+        private const int RecentDownloadWindowInDays = 42;
+
+        /// <summary>
+        /// How long a package's recent download total is cached.
+        /// </summary>
+        private static readonly TimeSpan RecentDownloadStatisticsCacheDuration = TimeSpan.FromHours(1);
+
         private static readonly IReadOnlyList<ReportPackageReason> ReportAbuseReasons = new[]
         {
             ReportPackageReason.ViolatesALicenseIOwn,
@@ -151,6 +162,7 @@ namespace NuGetGallery
         private readonly IPackageFrameworkCompatibilityFactory _compatibilityFactory;
         private readonly IReflowPackageService _reflowPackageService;
         private readonly DisplayPackageViewModelFactory _displayPackageViewModelFactory;
+        private readonly IStatisticsService _statisticsService;
         private readonly DisplayLicenseViewModelFactory _displayLicenseViewModelFactory;
         private readonly ListPackageItemViewModelFactory _listPackageItemViewModelFactory;
         private readonly ManagePackageViewModelFactory _managePackageViewModelFactory;
@@ -193,7 +205,8 @@ namespace NuGetGallery
             IMarkdownService markdownService,
             IPackageFrameworkCompatibilityFactory compatibilityFactory,
             ISponsorshipUrlService sponsorshipUrlService,
-            IReflowPackageService reflowPackageService)
+            IReflowPackageService reflowPackageService,
+            IStatisticsService statisticsService)
         {
             _packageFilter = packageFilter;
             _packageService = packageService;
@@ -232,6 +245,7 @@ namespace NuGetGallery
             _abTestService = abTestService ?? throw new ArgumentNullException(nameof(abTestService));
             _iconUrlProvider = iconUrlProvider ?? throw new ArgumentNullException(nameof(iconUrlProvider));
             _reflowPackageService = reflowPackageService ?? throw new ArgumentNullException(nameof(reflowPackageService));
+            _statisticsService = statisticsService ?? throw new ArgumentNullException(nameof(statisticsService));
 
             _displayPackageViewModelFactory = new DisplayPackageViewModelFactory(_iconUrlProvider, _compatibilityFactory, featureFlagService, sponsorshipUrlService);
             _displayLicenseViewModelFactory = new DisplayLicenseViewModelFactory(_iconUrlProvider, _markdownService, _featureFlagService);
@@ -1018,6 +1032,8 @@ namespace NuGetGallery
                 model.PackageDependents = GetPackageDependents(id);
             }
 
+            await SetRecentDownloadsPerDayAsync(model, id);
+
             if (model.IsGitHubUsageEnabled = _featureFlagService.IsGitHubUsageEnabled(currentUser))
             {
                 var gitHubUsage = _contentObjectService.GitHubUsageConfiguration.GetPackageInformation(id);
@@ -1161,6 +1177,58 @@ namespace NuGetGallery
                 // https://github.com/NuGet/NuGetGallery/issues/4718
             }
             return dependents;
+        }
+
+        /// <summary>
+        /// Sets the "Per day average" from the downloads over the trailing <see cref="RecentDownloadWindowInDays"/> days,
+        /// always divided by the full window so a young package is understated rather than inflated.
+        /// Shows 0 when there is no report or it can't be read.
+        /// See https://github.com/NuGet/NuGetGallery/issues/10931.
+        /// </summary>
+        private async Task SetRecentDownloadsPerDayAsync(DisplayPackageViewModel model, string id)
+        {
+            var recentDownloads = 0L;
+            try
+            {
+                recentDownloads = await GetRecentDownloadCountAsync(id);
+            }
+            catch (Exception ex)
+            {
+                // A statistics failure must not break the details page.
+                _telemetryService.TraceException(ex);
+            }
+
+            model.DownloadsPerDay = recentDownloads / RecentDownloadWindowInDays;
+        }
+
+        /// <summary>
+        /// Returns the downloads over the trailing window, or 0 when there is no report. Cached per web instance.
+        /// </summary>
+        private async Task<long> GetRecentDownloadCountAsync(string id)
+        {
+            var cacheKey = "RecentDownloads_" + id.ToLowerInvariant();
+            var cached = HttpContext.Cache.Get(cacheKey);
+            if (cached != null)
+            {
+                return (long)cached;
+            }
+
+            var recentDownloads = 0L;
+            var report = await _statisticsService.GetPackageDownloadsByVersion(id);
+            if (report?.Facts != null)
+            {
+                recentDownloads = report.Facts.Sum(fact => fact.Amount);
+            }
+
+            HttpContext.Cache.Add(
+                cacheKey,
+                recentDownloads,
+                null,
+                DateTime.UtcNow.Add(RecentDownloadStatisticsCacheDuration),
+                Cache.NoSlidingExpiration,
+                CacheItemPriority.Default, null);
+
+            return recentDownloads;
         }
 
         [HttpGet]
