@@ -170,6 +170,12 @@ namespace NuGet.Services.AzureSearch.SearchService
             [InlineData("Hello world ", "packageId:Hello\\ world* +tokenizedPackageId:Hello\\ world*")]
             [InlineData("Hello.world", "packageId:Hello.world* +tokenizedPackageId:Hello* +tokenizedPackageId:world* packageId:Hello.world^1000")]
             [InlineData("Foo.BarBaz", "packageId:Foo.BarBaz* +tokenizedPackageId:Foo* +tokenizedPackageId:BarBaz* packageId:Foo.BarBaz^1000")]
+            [InlineData("*", "*")]
+            [InlineData(" ** ", "*")]
+            [InlineData("*Test", "packageId:Test* +tokenizedPackageId:Test* packageId:Test^1000")]
+            [InlineData("Test*", "packageId:Test* +tokenizedPackageId:Test* packageId:Test^1000")]
+            [InlineData("Test.*", "packageId:Test.* +tokenizedPackageId:Test*")]
+            [InlineData("Hello.*world", "packageId:Hello.world* +tokenizedPackageId:Hello* +tokenizedPackageId:world* packageId:Hello.world^1000")]
             public void PackageIdsAutocomplete(string input, string expected)
             {
                 var request = new AutocompleteRequest
@@ -186,6 +192,7 @@ namespace NuGet.Services.AzureSearch.SearchService
             [Theory]
             [InlineData("Test", "packageId:Test")]
             [InlineData("Hello world", @"packageId:""Hello world""")]
+            [InlineData("*", @"packageId:\*")]
             public void PackageVersionsAutocomplete(string input, string expected)
             {
                 var request = new AutocompleteRequest
@@ -202,8 +209,10 @@ namespace NuGet.Services.AzureSearch.SearchService
             [Theory]
             [InlineData("Test", false, "packageId:Test* +tokenizedPackageId:Test* packageId:Test^1000 -owners:TestUserA -owners:TestUserB")]
             [InlineData("", false, "packageId:/.*/ -owners:TestUserA -owners:TestUserB")]
+            [InlineData("*", false, "packageId:/.*/ -owners:TestUserA -owners:TestUserB")]
             [InlineData("Test", true, "packageId:Test* +tokenizedPackageId:Test* packageId:Test^1000")]
             [InlineData("", true, "*")]
+            [InlineData("*", true, "*")]
             public void PackageIdsCanExcludeTestData(string query, bool includeTestData, string expected)
             {
                 _config.TestOwners = new List<string> { "TestUserA", "TestUserB" };
