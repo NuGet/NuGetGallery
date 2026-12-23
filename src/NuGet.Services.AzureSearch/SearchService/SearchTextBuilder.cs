@@ -82,7 +82,13 @@ namespace NuGet.Services.AzureSearch.SearchService
 
             if (request.Type == AutocompleteRequestType.PackageIds)
             {
-                var trimmedQuery = request.Query.Trim();
+                // Package IDs cannot contain '*', and Azure Search fails to parse prefix searches on terms that start
+                // with an escaped '*'. Ignore these characters instead of failing the request.
+                var trimmedQuery = request.Query.Replace("*", string.Empty).Trim();
+                if (trimmedQuery.Length == 0)
+                {
+                    return GetMatchAllDocuments(request.IncludeTestData);
+                }
 
                 builder.AppendTerm(
                     fieldName: IndexFields.PackageId,
