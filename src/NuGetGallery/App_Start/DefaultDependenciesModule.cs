@@ -683,6 +683,12 @@ namespace NuGetGallery
                 .InstancePerLifetimeScope();
 
             builder
+                .Register(c => new AzureDevOpsOrganizationResolver(
+                    c.Resolve<IHttpClientFactory>().CreateClient(nameof(AzureDevOpsOrganizationResolver))))
+                .As<IAzureDevOpsOrganizationResolver>()
+                .InstancePerLifetimeScope();
+
+            builder
                 .Register(c =>
                 {
                     var configurationFactory = c.Resolve<IConfigurationFactory>();

@@ -1840,6 +1840,11 @@ namespace NuGetGallery
             return GetActionLink(url, "RemoveTrustedPublisherPolicy", "Users", relativeUrl);
         }
 
+        public static string LookupAzureDevOpsOrganizationId(this UrlHelper url, bool relativeUrl = true)
+        {
+            return GetActionLink(url, "LookupAzureDevOpsOrganizationId", "Users", relativeUrl);
+        }
+
         public static string TransformAccount(this UrlHelper url, bool relativeUrl = true)
         {
             return GetActionLink(
