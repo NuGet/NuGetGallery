@@ -407,18 +407,11 @@
                 PendingPipelineId: ko.observable(),
                 PipelineIdUid: computedUid(self, "azdo-pipeline-id"),
 
-                // Name -> ID lookup (UI sketch; not wired to a backend yet).
+                // Organization name -> ID lookup.
                 LookupOrganizationName: ko.observable(''),
                 LookupOrganizationNameUid: computedUid(self, "azdo-lookup-organization-name"),
                 LookupOrganizationIdPending: ko.observable(false),
                 LookupOrganizationIdMessage: ko.observable(''),
-
-                LookupProjectName: ko.observable(''),
-                LookupProjectNameUid: computedUid(self, "azdo-lookup-project-name"),
-                LookupPipelineName: ko.observable(''),
-                LookupPipelineNameUid: computedUid(self, "azdo-lookup-pipeline-name"),
-                LookupPipelineIdPending: ko.observable(false),
-                LookupPipelineIdMessage: ko.observable(''),
             };
 
             const azureDevOps = self.azureDevOps;
@@ -458,13 +451,6 @@
                     }
                 });
             };
-
-            azureDevOps.LookupPipelineId = function () {
-                // TODO: resolve organization/project/pipeline names to the pipeline definition ID via a
-                // server-side endpoint, then:
-                //   azureDevOps.PendingPipelineId(resolvedId);
-                azureDevOps.LookupPipelineIdMessage('Pipeline lookup is not available yet.');
-            };
         };
 
         _azureDevOpsDetails.Update = function (self, data) {
@@ -486,10 +472,13 @@
         };
 
         const GuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+        const PipelineIdRegex = /^[1-9][0-9]*$/;
 
         _azureDevOpsDetails.Valid = function (self) {
             const organizationId = self.azureDevOps.PendingOrganizationId();
-            return organizationId && GuidRegex.test(organizationId) && self.azureDevOps.PendingPipelineId();
+            const pipelineId = self.azureDevOps.PendingPipelineId();
+            return organizationId && GuidRegex.test(organizationId) &&
+                   pipelineId && PipelineIdRegex.test(pipelineId);
         };
 
         _azureDevOpsDetails.CreatePendingCriteria = function (self) {
@@ -783,10 +772,15 @@
             };
 
             this.AttachExtensions = function () {
-                // Enable form validation. Drop any previously parsed rules so that fields rendered
-                // later (e.g. after switching the CI/CD provider) get their validation attributes applied.
+                // Enable form validation. Tear down any previous validator (including its event handlers)
+                // so that fields rendered later (e.g. after switching the CI/CD provider) get their
+                // validation attributes applied without accumulating handlers on every re-attach.
                 var $form = $("#" + self.FormUid());
-                $form.removeData("validator");
+                var existingValidator = $form.data("validator");
+                if (existingValidator) {
+                    existingValidator.destroy();
+                }
+                $form.off(".unobtrusiveValidation");
                 $form.removeData("unobtrusiveValidation");
                 $.validator.unobtrusive.parse($form);
                 var $validator = $form.validate();

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace NuGet.Services.Validation
 {
@@ -41,6 +42,9 @@ namespace NuGet.Services.Validation
         /// The status of this validation.
         /// </summary>
         public ValidationStatus ValidationStatus { get; set; }
+
+        [NotMapped]
+        public int? ScanState { get; set; }
 
         /// <summary>
         /// The time when the current validation status was set.

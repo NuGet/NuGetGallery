@@ -50,5 +50,7 @@ namespace NuGetGallery.Areas.Admin.Models
         public string Started { get; set; }
 
         public string ValidationStatusTimestamp { get; set; }
+
+        public int? ScanState { get; set; }
     }
 }

@@ -40,8 +40,6 @@ namespace NuGetGallery
         // Azure DevOps policies have no trust-on-first-use activation period.
         public bool IsPermanentlyEnabled => true;
 
-        public int EnabledDaysLeft => 1;
-
         public static AzureDevOpsPolicyDetailsViewModel FromViewJson(string json)
         {
             var properties = JObject.Parse(json);
@@ -62,13 +60,10 @@ namespace NuGetGallery
 
         public static AzureDevOpsPolicyDetailsViewModel FromDatabaseJson(string json)
         {
+            // Don't validate here: stored policies must always be displayable (so they can be fixed or deleted),
+            // even if they were saved under older, looser validation rules. Validation happens on create/edit
+            // and when a token is evaluated against the policy.
             var criteria = JsonSerializer.Deserialize<AzureDevOpsCriteria>(json);
-            string error = null;
-            if (criteria == null || !criteria.IsValid(out error))
-            {
-                throw new InvalidOperationException($"Invalid Azure DevOps policy details: {error}");
-            }
-
             return new AzureDevOpsPolicyDetailsViewModel(criteria);
         }
 

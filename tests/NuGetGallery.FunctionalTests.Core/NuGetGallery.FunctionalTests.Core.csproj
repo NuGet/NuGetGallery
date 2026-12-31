@@ -18,6 +18,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="NuGetGallery.FunctionalTests" />
     <ProjectReference Include="..\..\src\NuGet.Services.Configuration\NuGet.Services.Configuration.csproj" />
   </ItemGroup>
 </Project>

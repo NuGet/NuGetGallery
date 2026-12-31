@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
 using System;
-using System.Linq;
+using System.IO;
 using System.Net;
 using System.Reflection;
 using Microsoft.Extensions.Configuration;
@@ -47,6 +47,7 @@ namespace NuGetGallery.FunctionalTests
         public bool HasManyVersions { get; set; } = true;
 
         public AdminApiConfiguration AdminApi { get; set; }
+        public TrustedPublishingSettings TrustedPublishing { get; set; }
 
         public static GalleryConfiguration Initialize(string configurationFilePath)
         {

@@ -48,6 +48,7 @@ else
 {
     $categories = "($categories)&Category!=StagingFullTests"
 }
+$categories = "($categories)|FullyQualifiedName~NuGetGallery.FunctionalTests.FunctionalPublishingKeyProviderFacts"
 
 Write-Host "=== Running Aspire-hosted functional tests: $categories ==="
 $testDll = Join-Path $repoRoot "tests\NuGetGallery.FunctionalTests\bin\$Configuration\net10.0\NuGetGallery.FunctionalTests.dll"
